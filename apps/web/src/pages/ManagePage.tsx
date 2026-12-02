@@ -44,10 +44,12 @@ import {
   Textarea,
 } from '@/components/ui';
 import { api, ApiError, type ManageDrawResponse } from '@/lib/api';
+import { formatTemplate, useI18n } from '@/lib/i18n';
 import { formatIsoDate, formatTimestamp } from '@/lib/utils';
 
 export function ManagePage() {
   const { adminToken = '' } = useParams<{ adminToken: string }>();
+  const { locale, t } = useI18n();
 
   const [data, setData] = useState<ManageDrawResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,23 +57,19 @@ export function ManagePage() {
     null,
   );
 
-  // Passcode unlock state
   const [unlockPasscode, setUnlockPasscode] = useState('');
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
 
-  // Admin link copy feedback
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // Add participant form
   const [pName, setPName] = useState('');
   const [pPhone, setPPhone] = useState('');
   const [pEmail, setPEmail] = useState('');
   const [addingParticipant, setAddingParticipant] = useState(false);
   const [participantError, setParticipantError] = useState<string | null>(null);
 
-  // Edit draw details
   const [editingDetails, setEditingDetails] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBudget, setEditBudget] = useState('');
@@ -79,7 +77,6 @@ export function ManagePage() {
   const [editNotes, setEditNotes] = useState('');
   const [savingDetails, setSavingDetails] = useState(false);
 
-  // Draw execution & email status
   const [runningDraw, setRunningDraw] = useState(false);
   const [actionBanner, setActionBanner] = useState<{
     tone: 'success' | 'danger' | 'warning';
@@ -88,7 +85,6 @@ export function ManagePage() {
   const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
   const [sendingAllEmails, setSendingAllEmails] = useState(false);
 
-  // Danger zone
   const [dangerOpen, setDangerOpen] = useState(false);
   const [revealModalOpen, setRevealModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -136,7 +132,7 @@ export function ManagePage() {
       await loadDraw();
     } catch (err) {
       setUnlockError(
-        err instanceof ApiError ? err.message : 'Incorrect passcode.',
+        err instanceof ApiError ? err.message : t.manage.wrongPasscode,
       );
     } finally {
       setUnlockBusy(false);
@@ -203,7 +199,7 @@ export function ManagePage() {
       });
       setData((prev) => (prev && !prev.locked ? { ...prev, draw } : prev));
       setEditingDetails(false);
-      setActionBanner({ tone: 'success', text: 'Draw details updated.' });
+      setActionBanner({ tone: 'success', text: t.manage.detailsUpdated });
     } catch (err) {
       setActionBanner({
         tone: 'danger',
@@ -222,7 +218,7 @@ export function ManagePage() {
       await loadDraw();
       setActionBanner({
         tone: 'success',
-        text: 'Names drawn! Share each person’s private link below—matches remain hidden from you.',
+        text: t.manage.drawnSuccess,
       });
     } catch (err) {
       setActionBanner({
@@ -243,9 +239,18 @@ export function ManagePage() {
     }
     try {
       const result = await api.sendInviteEmails(adminToken, participantId);
+      const text =
+        formatTemplate(t.manage.emailsResult, { sent: result.sent }) +
+        (result.skipped
+          ? formatTemplate(t.manage.emailsSkipped, { skipped: result.skipped })
+          : '') +
+        (result.failed
+          ? formatTemplate(t.manage.emailsFailed, { failed: result.failed })
+          : '') +
+        '.';
       setActionBanner({
         tone: result.failed > 0 ? 'warning' : 'success',
-        text: `Emails sent: ${result.sent}${result.skipped ? `, skipped (no email): ${result.skipped}` : ''}${result.failed ? `, failed: ${result.failed}` : ''}.`,
+        text,
       });
     } catch (err) {
       setActionBanner({
@@ -295,7 +300,7 @@ export function ManagePage() {
       await loadDraw();
       setActionBanner({
         tone: 'warning',
-        text: 'Draw reset to draft. All previous invite links have been invalidated.',
+        text: t.manage.resetSuccess,
       });
     } catch (err) {
       setDangerError(
@@ -319,16 +324,16 @@ export function ManagePage() {
         setTimeout(() => setCopiedCode(false), 2000);
       }
     } catch {
-      window.prompt('Copy value:', text);
+      window.prompt(t.manage.copyValuePrompt, text);
     }
   }
 
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col">
-        <BrandHeader subtitle="Organizer Dashboard" />
+        <BrandHeader subtitle={t.nav.organizerDashboard} />
         <main className="mx-auto max-w-3xl w-full px-4 py-16 text-center text-stone-500">
-          Loading draw...
+          {t.manage.loading}
         </main>
       </div>
     );
@@ -337,19 +342,21 @@ export function ManagePage() {
   if (loadError) {
     return (
       <div className="min-h-screen flex flex-col">
-        <BrandHeader subtitle="Organizer Dashboard" />
+        <BrandHeader subtitle={t.nav.organizerDashboard} />
         <main className="mx-auto max-w-lg w-full px-4 py-16">
           <Card>
             <CardContent className="pt-6 text-center space-y-4">
               <h1 className="font-display text-2xl font-bold text-stone-900">
-                {loadError.status === 410 ? 'This draw has expired' : 'Draw not found'}
+                {loadError.status === 410
+                  ? t.manage.expiredTitle
+                  : t.manage.notFoundTitle}
               </h1>
               <p className="text-sm text-stone-600">{loadError.message}</p>
               <Link
                 to="/"
-                className="inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-900 to-teal-800 px-5 text-sm font-semibold text-white shadow-md hover:from-emerald-800 hover:to-teal-700"
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-[#1b4332] px-5 text-sm font-semibold text-white hover:bg-[#143326]"
               >
-                Create a new draw
+                {t.manage.createNewLink}
               </Link>
             </CardContent>
           </Card>
@@ -363,7 +370,7 @@ export function ManagePage() {
   if (data.locked) {
     return (
       <div className="min-h-screen flex flex-col">
-        <BrandHeader subtitle="Organizer Dashboard" />
+        <BrandHeader subtitle={t.nav.organizerDashboard} />
         <main className="mx-auto max-w-md w-full px-4 py-16">
           <Card>
             <CardHeader>
@@ -376,7 +383,7 @@ export function ManagePage() {
                     {data.draw.name}
                   </h1>
                   <p className="text-xs text-stone-500">
-                    Passcode protected organizer dashboard
+                    {t.manage.passcodeSubtitle}
                   </p>
                 </div>
               </div>
@@ -384,20 +391,20 @@ export function ManagePage() {
             <CardContent>
               <form onSubmit={handleUnlock} className="space-y-4">
                 <div>
-                  <Label htmlFor="unlock-passcode">Organizer passcode</Label>
+                  <Label htmlFor="unlock-passcode">{t.manage.passcodeLabel}</Label>
                   <Input
                     id="unlock-passcode"
                     type="password"
                     required
                     autoFocus
-                    placeholder="Enter the passcode you set"
+                    placeholder={t.manage.passcodePlaceholder}
                     value={unlockPasscode}
                     onChange={(e) => setUnlockPasscode(e.target.value)}
                   />
                 </div>
                 {unlockError && <Alert tone="danger">{unlockError}</Alert>}
                 <Button type="submit" size="lg" className="w-full" disabled={unlockBusy}>
-                  {unlockBusy ? 'Unlocking...' : 'Unlock Dashboard'}
+                  {unlockBusy ? t.manage.unlockingButton : t.manage.unlockButton}
                 </Button>
               </form>
             </CardContent>
@@ -422,23 +429,22 @@ export function ManagePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <BrandHeader subtitle="Organizer Dashboard" />
+      <BrandHeader subtitle={t.nav.organizerDashboard} />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10 space-y-6">
         {/* Champagne-Gold Admin Key Banner */}
-        <div className="rounded-3xl border border-amber-300/80 bg-gradient-to-r from-amber-50/95 via-orange-50/80 to-rose-50/80 p-4 sm:p-5 shadow-sm">
+        <div className="rounded-2xl border border-amber-300/80 bg-[#fef6df] p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f4c430] text-[#1f1a17]">
                 <KeyRound className="h-4 w-4" />
               </span>
               <div>
                 <p className="text-sm font-bold text-amber-950">
-                  Save your private Admin Link
+                  {t.manage.saveBannerTitle}
                 </p>
                 <p className="mt-0.5 text-xs text-amber-900/80">
-                  No accounts needed—this link or Admin Code is your only key to
-                  manage this draw. Keep it private!
+                  {t.manage.saveBannerHint}
                 </p>
               </div>
             </div>
@@ -451,12 +457,12 @@ export function ManagePage() {
                 {copiedLink ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-700" />
-                    Copied Link
+                    {t.manage.copiedLink}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copy Link
+                    {t.manage.copyLink}
                   </>
                 )}
               </Button>
@@ -468,12 +474,12 @@ export function ManagePage() {
                 {copiedCode ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-700" />
-                    Copied Code
+                    {t.manage.copiedCode}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copy Code
+                    {t.manage.copyCode}
                   </>
                 )}
               </Button>
@@ -482,13 +488,14 @@ export function ManagePage() {
                   drawName: draw.name,
                   adminUrl,
                   adminToken,
+                  locale,
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#16a34a] to-[#059669] px-3 text-xs font-semibold text-white shadow-sm hover:from-[#15803d] hover:to-[#047857]"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#1c9c4a] px-3 text-xs font-semibold text-white hover:bg-[#16823d]"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
-                Save to WhatsApp
+                {t.manage.saveToWhatsApp}
               </a>
             </div>
           </div>
@@ -499,8 +506,8 @@ export function ManagePage() {
           <Alert tone="danger" className="flex items-center gap-2.5">
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Emergency Reveal Audit:</strong> All matches were revealed by the
-              organizer on {formatTimestamp(draw.emergencyRevealedAt)}.
+              <strong>{t.manage.auditPrefix}</strong> {t.manage.auditBody}{' '}
+              {formatTimestamp(draw.emergencyRevealedAt, locale)}.
             </span>
           </Alert>
         )}
@@ -517,12 +524,12 @@ export function ManagePage() {
                 </h1>
                 <Badge tone={isDraft ? 'warning' : 'success'}>
                   <Sparkles className="h-3 w-3" />
-                  {isDraft ? 'Draft' : 'Names Drawn'}
+                  {isDraft ? t.manage.statusDraft : t.manage.statusDrawn}
                 </Badge>
                 {draw.hasPasscode && (
                   <Badge tone="festive">
                     <Lock className="h-3 w-3" />
-                    Passcode Locked
+                    {t.manage.passcodeLocked}
                   </Badge>
                 )}
               </div>
@@ -530,24 +537,25 @@ export function ManagePage() {
                 {draw.budget && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-1">
                     <Wallet className="h-3.5 w-3.5 text-amber-700" />
-                    Budget: <strong className="text-stone-900">{draw.budget}</strong>
+                    {t.manage.budgetPrefix}{' '}
+                    <strong className="text-stone-900">{draw.budget}</strong>
                   </span>
                 )}
                 {draw.eventDate && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-1">
                     <Calendar className="h-3.5 w-3.5 text-emerald-700" />
-                    Exchange:{' '}
+                    {t.manage.exchangePrefix}{' '}
                     <strong className="text-stone-900">
-                      {formatIsoDate(draw.eventDate)}
+                      {formatIsoDate(draw.eventDate, locale)}
                     </strong>
                   </span>
                 )}
                 <span className="inline-flex items-center text-stone-400 px-1">
-                  Expires {formatTimestamp(draw.expiresAt)}
+                  {t.manage.expiresPrefix} {formatTimestamp(draw.expiresAt, locale)}
                 </span>
               </div>
               {draw.notes && !editingDetails && (
-                <p className="mt-3.5 rounded-2xl bg-stone-50/90 px-4 py-3 text-sm text-stone-700 border border-stone-200/70">
+                <p className="mt-3.5 rounded-xl bg-[#faf6ee] px-4 py-3 text-sm text-stone-700 border border-stone-200/80">
                   {draw.notes}
                 </p>
               )}
@@ -559,16 +567,16 @@ export function ManagePage() {
               onClick={() => setEditingDetails((v) => !v)}
             >
               <Pencil className="h-3.5 w-3.5" />
-              {editingDetails ? 'Cancel' : 'Edit Details'}
+              {editingDetails ? t.manage.cancel : t.manage.editDetails}
             </Button>
           </CardHeader>
 
           {editingDetails && (
-            <CardContent className="border-t border-stone-100 pt-4">
+            <CardContent className="border-t border-dashed border-stone-200 pt-4">
               <form onSubmit={handleSaveDetails} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <Label htmlFor="edit-name">Draw name</Label>
+                    <Label htmlFor="edit-name">{t.home.drawNameLabel}</Label>
                     <Input
                       id="edit-name"
                       required
@@ -577,7 +585,7 @@ export function ManagePage() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="edit-budget">Budget</Label>
+                    <Label htmlFor="edit-budget">{t.home.budgetLabel}</Label>
                     <Input
                       id="edit-budget"
                       value={editBudget}
@@ -585,7 +593,7 @@ export function ManagePage() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="edit-date">Exchange date</Label>
+                    <Label htmlFor="edit-date">{t.home.eventDateLabel}</Label>
                     <Input
                       id="edit-date"
                       type="date"
@@ -595,7 +603,7 @@ export function ManagePage() {
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="edit-notes">Group message / notes</Label>
+                  <Label htmlFor="edit-notes">{t.home.notesLabel}</Label>
                   <Textarea
                     id="edit-notes"
                     rows={2}
@@ -609,10 +617,10 @@ export function ManagePage() {
                     variant="outline"
                     onClick={() => setEditingDetails(false)}
                   >
-                    Cancel
+                    {t.manage.cancel}
                   </Button>
                   <Button size="sm" type="submit" disabled={savingDetails}>
-                    {savingDetails ? 'Saving...' : 'Save Changes'}
+                    {savingDetails ? t.manage.saving : t.manage.saveChanges}
                   </Button>
                 </div>
               </form>
@@ -620,55 +628,51 @@ export function ManagePage() {
           )}
         </Card>
 
-        {/* DRAFT MODE: Add participants & run draw */}
         {isDraft ? (
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-sm">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1b4332] text-[#f4c430]">
                   <UserPlus className="h-4 w-4" />
                 </span>
                 <div>
                   <h2 className="font-display text-xl font-bold text-stone-900">
-                    Participants ({participants.length})
+                    {t.manage.participantsTitle} ({participants.length})
                   </h2>
-                  <p className="text-xs text-stone-500">
-                    Include yourself if you&apos;re playing—you&apos;ll get your own
-                    secret link just like everyone else.
-                  </p>
+                  <p className="text-xs text-stone-500">{t.manage.participantsHint}</p>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
               <form
                 onSubmit={handleAddParticipant}
-                className="grid gap-3 sm:grid-cols-12 items-end rounded-2xl border border-stone-200/80 bg-stone-50/70 p-4"
+                className="grid gap-3 sm:grid-cols-12 items-end rounded-xl border border-stone-200 bg-[#faf6ee] p-4"
               >
                 <div className="sm:col-span-4">
-                  <Label htmlFor="p-name">Name *</Label>
+                  <Label htmlFor="p-name">{t.manage.nameLabel}</Label>
                   <Input
                     id="p-name"
                     required
-                    placeholder="e.g., Mom"
+                    placeholder={t.manage.namePlaceholder}
                     value={pName}
                     onChange={(e) => setPName(e.target.value)}
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <Label htmlFor="p-phone">WhatsApp / Phone</Label>
+                  <Label htmlFor="p-phone">{t.manage.phoneLabel}</Label>
                   <Input
                     id="p-phone"
-                    placeholder="+1 555 123 4567"
+                    placeholder={t.manage.phonePlaceholder}
                     value={pPhone}
                     onChange={(e) => setPPhone(e.target.value)}
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <Label htmlFor="p-email">Email (optional)</Label>
+                  <Label htmlFor="p-email">{t.manage.emailLabel}</Label>
                   <Input
                     id="p-email"
                     type="email"
-                    placeholder="mom@example.com"
+                    placeholder={t.manage.emailPlaceholder}
                     value={pEmail}
                     onChange={(e) => setPEmail(e.target.value)}
                   />
@@ -679,7 +683,7 @@ export function ManagePage() {
                     className="w-full h-11"
                     disabled={addingParticipant}
                   >
-                    Add
+                    {t.manage.addButton}
                   </Button>
                 </div>
               </form>
@@ -687,12 +691,12 @@ export function ManagePage() {
               {participantError && <Alert tone="danger">{participantError}</Alert>}
 
               {participants.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 py-10 text-center text-sm text-stone-500">
-                  No participants yet. Add at least {MIN_PARTICIPANTS} people to start
-                  the draw.
+                <div className="rounded-xl border border-dashed border-stone-300 bg-white/60 py-10 text-center text-sm text-stone-500">
+                  {t.manage.noParticipantsPrefix} {MIN_PARTICIPANTS}{' '}
+                  {t.manage.noParticipantsSuffix}
                 </div>
               ) : (
-                <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200/80 bg-white/80 overflow-hidden">
+                <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white overflow-hidden">
                   {participants.map((p) => (
                     <li
                       key={p.id}
@@ -706,7 +710,7 @@ export function ManagePage() {
                           </p>
                           <p className="text-xs text-stone-500 truncate">
                             {[p.phone, p.email].filter(Boolean).join(' · ') ||
-                              'Ready for WhatsApp / Copy Link'}
+                              t.manage.readyForShare}
                           </p>
                         </div>
                       </div>
@@ -724,15 +728,19 @@ export function ManagePage() {
                 </ul>
               )}
 
-              <div className="flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-5 text-white shadow-lg shadow-emerald-950/15 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 rounded-2xl bg-[#1b4332] p-5 text-white sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-display text-lg font-bold text-amber-100">
-                    Ready to draw names?
+                  <p className="font-display text-lg font-bold text-[#fde68a]">
+                    {t.manage.readyToDrawTitle}
                   </p>
                   <p className="mt-0.5 text-xs text-emerald-100/85">
-                    {remainingNeeded > 0
-                      ? `Add ${remainingNeeded} more ${remainingNeeded === 1 ? 'person' : 'people'} to unlock the draw.`
-                      : 'Everyone gets paired randomly with zero self-matches. Roster locks once drawn.'}
+                    {remainingNeeded === 1
+                      ? t.manage.addMoreOne
+                      : remainingNeeded > 1
+                        ? formatTemplate(t.manage.addMoreMany, {
+                            count: remainingNeeded,
+                          })
+                        : t.manage.readyToDrawHint}
                   </p>
                 </div>
                 <Button
@@ -743,26 +751,25 @@ export function ManagePage() {
                   className="shrink-0"
                 >
                   <Shuffle className="h-4 w-4" />
-                  {runningDraw ? 'Drawing names...' : 'Run the Draw'}
+                  {runningDraw ? t.manage.drawingButton : t.manage.runDrawButton}
                 </Button>
               </div>
             </CardContent>
           </Card>
         ) : (
-          /* DRAWN MODE: Live progress + Share private links */
           <>
             {/* Live progress overview */}
             <div className="grid gap-4 sm:grid-cols-2">
               <Card className="p-4">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-stone-600">Matches Unwrapped</span>
-                  <span className="text-emerald-800">
-                    {openedCount} of {participants.length} ({openedPct}%)
+                  <span className="text-stone-600">{t.manage.matchesUnwrapped}</span>
+                  <span className="text-[#1b4332]">
+                    {openedCount} {t.manage.ofWord} {participants.length} ({openedPct}%)
                   </span>
                 </div>
-                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
+                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-200/80">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-500"
+                    className="h-full rounded-full bg-[#1b4332] transition-all duration-500"
                     style={{ width: `${openedPct}%` }}
                   />
                 </div>
@@ -770,14 +777,14 @@ export function ManagePage() {
 
               <Card className="p-4">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-stone-600">Wish Lists Ready</span>
-                  <span className="text-rose-700">
-                    {wishlistCount} of {participants.length} ({wishlistPct}%)
+                  <span className="text-stone-600">{t.manage.wishlistsReady}</span>
+                  <span className="text-[#d94832]">
+                    {wishlistCount} {t.manage.ofWord} {participants.length} ({wishlistPct}%)
                   </span>
                 </div>
-                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
+                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-200/80">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 transition-all duration-500"
+                    className="h-full rounded-full bg-[#d94832] transition-all duration-500"
                     style={{ width: `${wishlistPct}%` }}
                   />
                 </div>
@@ -787,17 +794,14 @@ export function ManagePage() {
             <Card>
               <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-pink-500 text-white shadow-sm">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#d94832] text-white">
                     <Gift className="h-4 w-4" />
                   </span>
                   <div>
                     <h2 className="font-display text-xl font-bold text-stone-900">
-                      Send private invite links ({participants.length})
+                      {t.manage.shareTitle} ({participants.length})
                     </h2>
-                    <p className="text-xs text-stone-500">
-                      Each link hides the drawn name until opened—send freely on
-                      WhatsApp without spoiling anything.
-                    </p>
+                    <p className="text-xs text-stone-500">{t.manage.shareHint}</p>
                   </div>
                 </div>
                 {capabilities.email && anyParticipantHasEmail && (
@@ -808,13 +812,13 @@ export function ManagePage() {
                     onClick={() => handleSendEmail()}
                   >
                     <Mail className="h-3.5 w-3.5" />
-                    {sendingAllEmails ? 'Sending...' : 'Email Everyone'}
+                    {sendingAllEmails ? t.manage.sending : t.manage.emailEveryone}
                   </Button>
                 )}
               </CardHeader>
 
               <CardContent>
-                <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200/80 bg-white/80 overflow-hidden">
+                <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white overflow-hidden">
                   {participants.map((p) => (
                     <li
                       key={p.id}
@@ -826,10 +830,14 @@ export function ManagePage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-stone-900">{p.name}</span>
                             <Badge tone={p.viewedAt ? 'success' : 'neutral'}>
-                              {p.viewedAt ? 'Unwrapped' : 'Pending'}
+                              {p.viewedAt
+                                ? t.manage.unwrappedBadge
+                                : t.manage.pendingBadge}
                             </Badge>
                             <Badge tone={p.wishlistUpdatedAt ? 'festive' : 'neutral'}>
-                              {p.wishlistUpdatedAt ? 'Wish List Ready' : 'No Wish List'}
+                              {p.wishlistUpdatedAt
+                                ? t.manage.wishlistReadyBadge
+                                : t.manage.noWishlistBadge}
                             </Badge>
                           </div>
                           {(p.phone || p.email) && (
@@ -853,14 +861,13 @@ export function ManagePage() {
               </CardContent>
             </Card>
 
-            {/* Revealed matches panel (only shown after Emergency Reveal in this session) */}
             {revealedMatches && (
               <Card className="border-rose-200 bg-rose-50/70">
                 <CardHeader className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-rose-900">
                     <Eye className="h-5 w-5" />
                     <h2 className="font-display text-lg font-bold">
-                      Emergency Match List (Private!)
+                      {t.manage.emergencyListTitle}
                     </h2>
                   </div>
                   <Button
@@ -868,11 +875,11 @@ export function ManagePage() {
                     variant="outline"
                     onClick={() => setRevealedMatches(null)}
                   >
-                    Hide List
+                    {t.manage.hideList}
                   </Button>
                 </CardHeader>
                 <CardContent>
-                  <ul className="divide-y divide-rose-200/70 rounded-2xl border border-rose-200 bg-white">
+                  <ul className="divide-y divide-rose-200/70 rounded-xl border border-rose-200 bg-white">
                     {revealedMatches.map((m) => (
                       <li
                         key={m.giverId}
@@ -881,10 +888,10 @@ export function ManagePage() {
                         <span className="font-semibold text-stone-900">
                           {m.giverName}
                         </span>
-                        <span className="text-xs font-medium text-rose-500">
-                          buys for →
+                        <span className="text-xs font-medium text-[#d94832]">
+                          {t.manage.buysFor}
                         </span>
-                        <span className="font-bold text-emerald-900">
+                        <span className="font-bold text-[#1b4332]">
                           {m.recipientName}
                         </span>
                       </li>
@@ -894,18 +901,15 @@ export function ManagePage() {
               </Card>
             )}
 
-            {/* Collapsible Danger Zone */}
             <Card>
               <button
                 type="button"
                 onClick={() => setDangerOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left cursor-pointer hover:bg-stone-50/60 rounded-3xl transition-colors"
+                className="flex w-full items-center justify-between px-5 py-4 text-left cursor-pointer hover:bg-stone-50/60 rounded-2xl transition-colors"
               >
                 <div className="flex items-center gap-2 text-stone-700">
-                  <AlertTriangle className="h-4 w-4 text-rose-600" />
-                  <span className="text-sm font-semibold">
-                    Emergency &amp; Reset Controls
-                  </span>
+                  <AlertTriangle className="h-4 w-4 text-[#d94832]" />
+                  <span className="text-sm font-semibold">{t.manage.dangerToggle}</span>
                 </div>
                 {dangerOpen ? (
                   <ChevronUp className="h-4 w-4 text-stone-400" />
@@ -915,16 +919,13 @@ export function ManagePage() {
               </button>
 
               {dangerOpen && (
-                <CardContent className="border-t border-stone-100 pt-4 space-y-4">
+                <CardContent className="border-t border-dashed border-stone-200 pt-4 space-y-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold text-stone-900">
-                        Emergency Reveal All Matches
+                        {t.manage.emergencyTitle}
                       </p>
-                      <p className="text-xs text-stone-500">
-                        Use only if someone lost access or there is an urgent issue.
-                        Records a permanent audit timestamp on this draw.
-                      </p>
+                      <p className="text-xs text-stone-500">{t.manage.emergencyDesc}</p>
                     </div>
                     <Button
                       size="sm"
@@ -936,19 +937,16 @@ export function ManagePage() {
                       }}
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      Reveal Matches
+                      {t.manage.emergencyButton}
                     </Button>
                   </div>
 
                   <div className="border-t border-stone-100 pt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold text-stone-900">
-                        Reset &amp; Re-draw
+                        {t.manage.resetTitle}
                       </p>
-                      <p className="text-xs text-stone-500">
-                        Unlocks the roster so you can add or remove people. Clears all
-                        current matches and invalidates every previously shared link.
-                      </p>
+                      <p className="text-xs text-stone-500">{t.manage.resetDesc}</p>
                     </div>
                     <Button
                       size="sm"
@@ -960,7 +958,7 @@ export function ManagePage() {
                       }}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Reset Draw
+                      {t.manage.resetButton}
                     </Button>
                   </div>
                 </CardContent>
@@ -972,10 +970,10 @@ export function ManagePage() {
 
       <DangerModal
         open={revealModalOpen}
-        title="Emergency Reveal All Matches"
-        description="This will show you who everyone drew, spoiling the Secret Santa surprise. A permanent audit banner noting the reveal time will appear on this page."
+        title={t.manage.emergencyTitle}
+        description={t.manage.emergencyModalDesc}
         requiredPhrase={EMERGENCY_REVEAL_PHRASE}
-        confirmLabel="Reveal All Matches"
+        confirmLabel={t.manage.emergencyConfirm}
         busy={dangerBusy}
         error={dangerError}
         onClose={() => setRevealModalOpen(false)}
@@ -984,10 +982,10 @@ export function ManagePage() {
 
       <DangerModal
         open={resetModalOpen}
-        title="Reset & Re-draw"
-        description="This deletes all current assignments, unlocks the participant list, and generates brand-new private links—all old WhatsApp/SMS links will stop working."
+        title={t.manage.resetTitle}
+        description={t.manage.resetModalDesc}
         requiredPhrase={RESET_DRAW_PHRASE}
-        confirmLabel="Reset Draw to Draft"
+        confirmLabel={t.manage.resetConfirm}
         busy={dangerBusy}
         error={dangerError}
         onClose={() => setResetModalOpen(false)}

@@ -1,7 +1,10 @@
+export type SupportedLocale = 'en' | 'es';
+
 export interface InviteMessageParams {
   participantName: string;
   drawName: string;
   magicUrl: string;
+  locale?: SupportedLocale;
 }
 
 export interface ShareLinkParams extends InviteMessageParams {
@@ -12,6 +15,7 @@ export interface AdminSelfShareParams {
   drawName: string;
   adminUrl: string;
   adminToken: string;
+  locale?: SupportedLocale;
 }
 
 /** Strips everything except digits for wa.me links. */
@@ -35,6 +39,9 @@ export function normalizePhoneForSms(phone?: string | null): string {
  * Never includes the recipient's drawn match name so the organizer remains blind.
  */
 export function buildParticipantInviteMessage(params: InviteMessageParams): string {
+  if (params.locale === 'es') {
+    return `¡Hola ${params.participantName}! Entra a nuestro intercambio "${params.drawName}" para descubrir a quién le vas a regalar y agregar tu lista de deseos: ${params.magicUrl}`;
+  }
   return `Hi ${params.participantName}! Join our "${params.drawName}" gift exchange to reveal who you got and add your wish list: ${params.magicUrl}`;
 }
 
@@ -53,10 +60,11 @@ export function buildSmsInviteUrl(params: ShareLinkParams): string {
 }
 
 export function buildAdminSelfWhatsAppUrl(params: AdminSelfShareParams): string {
-  const text = encodeURIComponent(
-    `Admin link for "${params.drawName}" (keep private!):\n${params.adminUrl}\nAdmin Code: ${params.adminToken}`,
-  );
-  return `https://wa.me/?text=${text}`;
+  const raw =
+    params.locale === 'es'
+      ? `Enlace de administrador para "${params.drawName}" (¡guárdalo en privado!):\n${params.adminUrl}\nCódigo de administrador: ${params.adminToken}`
+      : `Admin link for "${params.drawName}" (keep private!):\n${params.adminUrl}\nAdmin Code: ${params.adminToken}`;
+  return `https://wa.me/?text=${encodeURIComponent(raw)}`;
 }
 
 /**

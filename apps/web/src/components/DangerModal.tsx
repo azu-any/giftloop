@@ -1,5 +1,6 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '@/lib/i18n';
 import { Button, Input, Label } from './ui';
 
 interface DangerModalProps {
@@ -25,6 +26,7 @@ export function DangerModal({
   onClose,
   onConfirm,
 }: DangerModalProps) {
+  const { t } = useI18n();
   const [typed, setTyped] = useState('');
 
   if (!open) return null;
@@ -76,7 +78,11 @@ export function DangerModal({
         >
           <div>
             <Label htmlFor="danger-phrase-input">
-              Type <code className="rounded bg-rose-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-800">{requiredPhrase}</code> to confirm
+              {t.danger.typePrefix}{' '}
+              <code className="rounded bg-rose-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-800">
+                {requiredPhrase}
+              </code>{' '}
+              {t.danger.typeSuffix}
             </Label>
             <Input
               id="danger-phrase-input"
@@ -88,16 +94,14 @@ export function DangerModal({
             />
           </div>
 
-          {error && (
-            <p className="text-sm font-medium text-rose-700">{error}</p>
-          )}
+          {error && <p className="text-sm font-medium text-rose-700">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={handleClose} disabled={busy}>
-              Cancel
+              {t.danger.cancel}
             </Button>
             <Button type="submit" variant="danger" disabled={!matches || busy}>
-              {busy ? 'Working...' : confirmLabel}
+              {busy ? t.danger.working : confirmLabel}
             </Button>
           </div>
         </form>

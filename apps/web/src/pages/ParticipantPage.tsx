@@ -22,6 +22,7 @@ import {
   CardHeader,
 } from '@/components/ui';
 import { api, ApiError, type ParticipantViewResponse } from '@/lib/api';
+import { formatTemplate, useI18n } from '@/lib/i18n';
 import {
   disableBrowserPush,
   enableBrowserPush,
@@ -31,6 +32,7 @@ import { formatIsoDate, formatTimestamp } from '@/lib/utils';
 
 export function ParticipantPage() {
   const { token = '' } = useParams<{ token: string }>();
+  const { locale, t } = useI18n();
 
   const [data, setData] = useState<ParticipantViewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,14 +108,14 @@ export function ParticipantPage() {
         setData((prev) => (prev ? { ...prev, isPushSubscribed: false } : prev));
         setPushFeedback({
           tone: 'success',
-          text: 'Wish list push notifications turned off for this device.',
+          text: t.participant.pushDisabledMsg,
         });
       } else {
         await enableBrowserPush(token);
         setData((prev) => (prev ? { ...prev, isPushSubscribed: true } : prev));
         setPushFeedback({
           tone: 'success',
-          text: 'Notifications enabled! You’ll be alerted as soon as their wish list updates.',
+          text: t.participant.pushEnabledMsg,
         });
       }
     } catch (err) {
@@ -156,25 +158,27 @@ export function ParticipantPage() {
       if (data?.draw.status !== 'drawn') {
         setWishlistFeedback({
           tone: 'success',
-          text: 'Wish list saved! Your Secret Santa will see it once names are drawn.',
+          text: t.participant.savedBeforeDraw,
         });
       } else if (res.notification.notified) {
         const channels: string[] = [];
-        if (res.notification.pushSent > 0) channels.push('push notification');
-        if (res.notification.emailSent) channels.push('email');
+        if (res.notification.pushSent > 0) channels.push(t.participant.channelPush);
+        if (res.notification.emailSent) channels.push(t.participant.channelEmail);
         setWishlistFeedback({
           tone: 'success',
-          text: `Wish list saved! Your Secret Santa was notified via ${channels.join(' & ')}.`,
+          text: formatTemplate(t.participant.savedNotified, {
+            channels: channels.join(t.participant.channelJoin),
+          }),
         });
       } else if (res.notification.skippedCooldown) {
         setWishlistFeedback({
           tone: 'success',
-          text: 'Wish list updated! (Your Secret Santa was already notified a moment ago.)',
+          text: t.participant.savedCooldown,
         });
       } else {
         setWishlistFeedback({
           tone: 'warning',
-          text: 'Wish list saved! Your Secret Santa can view it anytime on their link (they haven’t enabled push/email alerts yet).',
+          text: t.participant.savedNoAlerts,
         });
       }
     } catch (err) {
@@ -191,9 +195,9 @@ export function ParticipantPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col">
-        <BrandHeader subtitle="Private Gift Link" />
+        <BrandHeader subtitle={t.nav.privateGiftLink} />
         <main className="mx-auto max-w-2xl w-full px-4 py-16 text-center text-stone-500">
-          Opening your invite...
+          {t.participant.loading}
         </main>
       </div>
     );
@@ -202,24 +206,23 @@ export function ParticipantPage() {
   if (loadError || !data) {
     return (
       <div className="min-h-screen flex flex-col">
-        <BrandHeader subtitle="Private Gift Link" />
+        <BrandHeader subtitle={t.nav.privateGiftLink} />
         <main className="mx-auto max-w-lg w-full px-4 py-16">
           <Card>
             <CardContent className="pt-6 text-center space-y-4">
               <h1 className="font-display text-2xl font-bold text-stone-900">
                 {loadError?.status === 410
-                  ? 'This gift exchange has expired'
-                  : 'Invite link not found'}
+                  ? t.participant.expiredTitle
+                  : t.participant.notFoundTitle}
               </h1>
               <p className="text-sm text-stone-600">
-                {loadError?.message ??
-                  'Ask the organizer to send you a fresh invite link.'}
+                {loadError?.message ?? t.participant.notFoundFallback}
               </p>
               <Link
                 to="/"
-                className="inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-900 to-teal-800 px-5 text-sm font-semibold text-white shadow-md hover:from-emerald-800 hover:to-teal-700"
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-[#1b4332] px-5 text-sm font-semibold text-white hover:bg-[#143326]"
               >
-                Go to GiftLoop
+                {t.participant.goHome}
               </Link>
             </CardContent>
           </Card>
@@ -238,8 +241,8 @@ export function ParticipantPage() {
         {/* Draw overview */}
         <section className="text-center space-y-2.5">
           <Badge tone="festive" className="px-3.5 py-1">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            Private page for {self.name}
+            <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+            {formatTemplate(t.participant.privateBadge, { name: self.name })}
           </Badge>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
             {draw.name}
@@ -248,21 +251,22 @@ export function ParticipantPage() {
             {draw.budget && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/90 px-3 py-1">
                 <Wallet className="h-3.5 w-3.5 text-amber-700" />
-                Budget: <strong className="text-stone-900">{draw.budget}</strong>
+                {t.manage.budgetPrefix}{' '}
+                <strong className="text-stone-900">{draw.budget}</strong>
               </span>
             )}
             {draw.eventDate && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-3 py-1">
                 <Calendar className="h-3.5 w-3.5 text-emerald-700" />
-                Exchange:{' '}
+                {t.manage.exchangePrefix}{' '}
                 <strong className="text-stone-900">
-                  {formatIsoDate(draw.eventDate)}
+                  {formatIsoDate(draw.eventDate, locale)}
                 </strong>
               </span>
             )}
           </div>
           {draw.notes && (
-            <p className="mx-auto max-w-xl rounded-2xl border border-white/90 bg-white/80 px-4 py-3 text-sm text-stone-700 shadow-2xs ring-1 ring-stone-200/70">
+            <p className="mx-auto max-w-xl rounded-xl border border-stone-900/10 bg-[#fffdf9] px-4 py-3 text-sm text-stone-700">
               {draw.notes}
             </p>
           )}
@@ -277,10 +281,7 @@ export function ParticipantPage() {
             onReveal={handleReveal}
           />
         ) : (
-          <Alert tone="warning">
-            The organizer hasn&apos;t drawn names yet. You can already add your wish
-            list below so it&apos;s ready when the draw happens!
-          </Alert>
+          <Alert tone="warning">{t.participant.notDrawnYet}</Alert>
         )}
 
         {/* Recipient's wish list (shown once revealed) */}
@@ -293,30 +294,37 @@ export function ParticipantPage() {
                     <Gift className="h-4 w-4" />
                   </span>
                   <h2 className="font-display text-xl font-bold text-stone-900">
-                    {match.name}&apos;s Wish List
+                    {formatTemplate(t.participant.matchWishlistTitle, {
+                      name: match.name,
+                    })}
                   </h2>
                 </div>
                 {match.wishlistUpdatedAt && (
                   <span className="text-xs text-stone-400">
-                    Updated {formatTimestamp(match.wishlistUpdatedAt)}
+                    {t.participant.updatedPrefix}{' '}
+                    {formatTimestamp(match.wishlistUpdatedAt, locale)}
                   </span>
                 )}
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-4">
               {match.wishlistItems.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/40 p-6 text-center text-sm text-stone-600">
-                  {match.name} hasn&apos;t added any wish list items yet. Tap{' '}
-                  <strong className="text-emerald-900">Notify Me</strong> below to get
-                  pinged the moment they do!
+                <div className="rounded-xl border border-dashed border-emerald-200 bg-[#faf6ee] p-6 text-center text-sm text-stone-600">
+                  {formatTemplate(t.participant.emptyMatchWishlistBefore, {
+                    name: match.name,
+                  })}{' '}
+                  <strong className="text-[#1b4332]">
+                    {t.participant.emptyMatchWishlistBold}
+                  </strong>{' '}
+                  {t.participant.emptyMatchWishlistAfter}
                 </div>
               ) : (
                 <ul className="space-y-2.5">
                   {match.wishlistItems.map((item) => (
                     <li
                       key={item.id}
-                      className="rounded-2xl border border-stone-200/80 bg-gradient-to-r from-white to-emerald-50/35 p-4 space-y-1.5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-emerald-200"
+                      className="rounded-xl border border-stone-200 bg-white p-4 space-y-1.5 transition-colors hover:border-stone-300"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-stone-900 text-sm">
@@ -336,10 +344,10 @@ export function ParticipantPage() {
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-700 hover:underline break-all"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#1b4332] hover:underline break-all"
                         >
                           <ExternalLink className="h-3 w-3 shrink-0" />
-                          Open store link
+                          {t.participant.openStoreLink}
                         </a>
                       )}
                     </li>
@@ -349,16 +357,20 @@ export function ParticipantPage() {
 
               {/* Web Push opt-in bar */}
               {capabilities.webPush && (
-                <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-amber-50/60 p-4 space-y-2.5">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="text-xs text-emerald-950">
                       <p className="font-bold">
                         {isPushSubscribed
-                          ? `Alerts active for ${match.name}'s wish list`
-                          : `Get notified when ${match.name} updates their wish list`}
+                          ? formatTemplate(t.participant.alertsActive, {
+                              name: match.name,
+                            })
+                          : formatTemplate(t.participant.alertsPrompt, {
+                              name: match.name,
+                            })}
                       </p>
                       <p className="mt-0.5 text-emerald-900/80">
-                        Free browser push alert—no account or email needed.
+                        {t.participant.alertsHint}
                       </p>
                     </div>
                     <Button
@@ -371,22 +383,23 @@ export function ParticipantPage() {
                       {isPushSubscribed ? (
                         <>
                           <BellOff className="h-3.5 w-3.5" />
-                          {pushBusy ? 'Updating...' : 'Turn Off Alerts'}
+                          {pushBusy
+                            ? t.participant.updatingAlerts
+                            : t.participant.turnOffAlerts}
                         </>
                       ) : (
                         <>
                           <Bell className="h-3.5 w-3.5" />
-                          {pushBusy ? 'Enabling...' : 'Notify Me'}
+                          {pushBusy
+                            ? t.participant.enablingAlerts
+                            : t.participant.notifyMe}
                         </>
                       )}
                     </Button>
                   </div>
 
                   {!isPushSupported() && (
-                    <p className="text-xs text-stone-500">
-                      Tip: On iPhone/iPad Safari, tap Share → &ldquo;Add to Home
-                      Screen&rdquo; to enable push notifications.
-                    </p>
+                    <p className="text-xs text-stone-500">{t.participant.iosTip}</p>
                   )}
 
                   {pushFeedback && (
@@ -407,16 +420,13 @@ export function ParticipantPage() {
               </span>
               <div>
                 <h2 className="font-display text-xl font-bold text-stone-900">
-                  My Wish List
+                  {t.participant.myWishlistTitle}
                 </h2>
-                <p className="text-xs text-stone-500">
-                  Add gift ideas, sizes, or store links—we&apos;ll anonymously alert
-                  your Secret Santa when you save.
-                </p>
+                <p className="text-xs text-stone-500">{t.participant.myWishlistHint}</p>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-4">
             <WishlistEditor
               initialItems={self.wishlistItems}
               drawIsDrawn={draw.status === 'drawn'}

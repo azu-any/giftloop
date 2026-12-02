@@ -8,6 +8,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '@/lib/i18n';
 import { cn, getAvatarStyle, getInitials } from '@/lib/utils';
 
 type ButtonVariant =
@@ -181,6 +182,45 @@ export function ParticipantAvatar({
   );
 }
 
+export function LanguageSwitcher() {
+  const { locale, setLocale } = useI18n();
+
+  return (
+    <div
+      role="group"
+      aria-label="Language"
+      className="inline-flex items-center rounded-lg border border-stone-300/90 bg-white/90 p-0.5 text-xs font-bold"
+    >
+      <button
+        type="button"
+        onClick={() => setLocale('en')}
+        aria-pressed={locale === 'en'}
+        className={cn(
+          'rounded-md px-2 py-1 transition-colors cursor-pointer',
+          locale === 'en'
+            ? 'bg-[#1b4332] text-[#fffdf9]'
+            : 'text-stone-600 hover:text-stone-900',
+        )}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        onClick={() => setLocale('es')}
+        aria-pressed={locale === 'es'}
+        className={cn(
+          'rounded-md px-2 py-1 transition-colors cursor-pointer',
+          locale === 'es'
+            ? 'bg-[#1b4332] text-[#fffdf9]'
+            : 'text-stone-600 hover:text-stone-900',
+        )}
+      >
+        ES
+      </button>
+    </div>
+  );
+}
+
 export function BrandHeader({
   subtitle,
   rightSlot,
@@ -190,10 +230,10 @@ export function BrandHeader({
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-stone-900/10 bg-[#faf5ec]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <Link
           to="/"
-          className="group inline-flex items-center gap-2.5 text-stone-900"
+          className="group inline-flex items-center gap-2.5 text-stone-900 shrink-0"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1b4332] text-[#f4c430] shadow-[0_2px_0_rgba(12,35,25,0.3)] transition-transform duration-150 group-hover:-rotate-3">
             <Gift className="h-4.5 w-4.5" />
@@ -202,13 +242,17 @@ export function BrandHeader({
             GiftLoop
           </span>
         </Link>
-        {rightSlot ? (
-          rightSlot
-        ) : subtitle ? (
-          <span className="hidden sm:inline text-xs font-medium text-stone-500">
-            {subtitle}
-          </span>
-        ) : null}
+
+        <div className="flex items-center gap-3 sm:gap-4">
+          {rightSlot ? (
+            rightSlot
+          ) : subtitle ? (
+            <span className="hidden sm:inline text-xs font-medium text-stone-500">
+              {subtitle}
+            </span>
+          ) : null}
+          <LanguageSwitcher />
+        </div>
       </div>
     </header>
   );

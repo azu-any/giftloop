@@ -51,6 +51,16 @@ describe('share-links helpers', () => {
     });
     expect(selfWa.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(selfWa)).toContain('secretToken1234567890');
+
+    const spanishWa = buildWhatsAppInviteUrl({
+      phone: '+52 55 1234 5678',
+      participantName: 'Mamá',
+      drawName: 'Intercambio',
+      magicUrl: 'https://draw.example/p/abc',
+      locale: 'es',
+    });
+    expect(decodeURIComponent(spanishWa)).toContain('¡Hola Mamá!');
+    expect(decodeURIComponent(spanishWa)).toContain('lista de deseos');
   });
 
   it('extracts admin token from full URL, path, or bare code', () => {

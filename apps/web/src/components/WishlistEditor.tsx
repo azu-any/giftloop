@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import type { WishlistItem } from '@/lib/api';
+import { formatTemplate, useI18n } from '@/lib/i18n';
 import { Alert, Badge, Button, Input, Label, Textarea } from './ui';
 
 interface DraftItem {
@@ -45,6 +46,8 @@ export function WishlistEditor({
   saveFeedback,
   onSave,
 }: WishlistEditorProps) {
+  const { t } = useI18n();
+
   const [items, setItems] = useState<DraftItem[]>(() =>
     initialItems.map((item) => ({
       id: item.id,
@@ -81,7 +84,7 @@ export function WishlistEditor({
 
     const title = newTitle.trim();
     if (!title) {
-      setFormError('Please enter an item name.');
+      setFormError(t.wishlist.errNoTitle);
       return;
     }
 
@@ -90,17 +93,19 @@ export function WishlistEditor({
       try {
         const parsed = new URL(url);
         if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          setFormError('Store link must start with http:// or https://');
+          setFormError(t.wishlist.errBadProto);
           return;
         }
       } catch {
-        setFormError('Please enter a valid URL starting with https://');
+        setFormError(t.wishlist.errBadUrl);
         return;
       }
     }
 
     if (items.length >= MAX_WISHLIST_ITEMS) {
-      setFormError(`You can add up to ${MAX_WISHLIST_ITEMS} items.`);
+      setFormError(
+        formatTemplate(t.wishlist.errMaxItems, { max: MAX_WISHLIST_ITEMS }),
+      );
       return;
     }
 
@@ -154,18 +159,16 @@ export function WishlistEditor({
 
   return (
     <div className="space-y-5">
-      {/* Existing items */}
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-rose-200 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/50 py-7 px-4 text-center text-sm text-stone-600">
-          Your wish list is empty. Drop a few ideas below to make your Secret Santa&apos;s
-          day!
+        <div className="rounded-2xl border border-dashed border-rose-200 bg-[#faf6ee] py-7 px-4 text-center text-sm text-stone-600">
+          {t.wishlist.empty}
         </div>
       ) : (
         <ul className="space-y-2.5">
           {items.map((item, idx) => (
             <li
               key={item.id ?? `${item.title}-${idx}`}
-              className="flex items-start justify-between gap-3 rounded-2xl border border-stone-200/80 bg-gradient-to-r from-white via-white to-amber-50/35 p-4 shadow-2xs transition-all hover:border-amber-200"
+              className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4 transition-colors hover:border-stone-300"
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +187,7 @@ export function WishlistEditor({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-700 hover:underline break-all"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1b4332] hover:underline break-all"
                   >
                     <ExternalLink className="h-3 w-3 shrink-0" />
                     {item.url}
@@ -225,32 +228,31 @@ export function WishlistEditor({
         </ul>
       )}
 
-      {/* Add item form */}
       <form
         onSubmit={handleAddItem}
-        className="rounded-2xl border border-stone-200/80 bg-stone-50/75 p-4 space-y-3"
+        className="rounded-xl border border-stone-200 bg-[#faf6ee] p-4 space-y-3"
       >
-        <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700">
+        <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#d94832]">
           <Sparkles className="h-3.5 w-3.5" />
-          Add a gift idea
+          {t.wishlist.addHeading}
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <Label htmlFor="wl-title">Item name *</Label>
+            <Label htmlFor="wl-title">{t.wishlist.itemNameLabel}</Label>
             <Input
               id="wl-title"
               maxLength={120}
-              placeholder="e.g., Cozy wool socks or Pour-over coffee dripper"
+              placeholder={t.wishlist.itemNamePlaceholder}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
             />
           </div>
           <div>
-            <Label htmlFor="wl-price">Price hint</Label>
+            <Label htmlFor="wl-price">{t.wishlist.priceLabel}</Label>
             <Input
               id="wl-price"
               maxLength={40}
-              placeholder="e.g., ~$25"
+              placeholder={t.wishlist.pricePlaceholder}
               value={newPrice}
               onChange={(e) => setNewPrice(e.target.value)}
             />
@@ -258,7 +260,7 @@ export function WishlistEditor({
         </div>
 
         <div>
-          <Label htmlFor="wl-url">Store link (optional)</Label>
+          <Label htmlFor="wl-url">{t.wishlist.urlLabel}</Label>
           <Input
             id="wl-url"
             type="url"
@@ -269,12 +271,12 @@ export function WishlistEditor({
         </div>
 
         <div>
-          <Label htmlFor="wl-notes">Size, color, or notes (optional)</Label>
+          <Label htmlFor="wl-notes">{t.wishlist.notesLabel}</Label>
           <Textarea
             id="wl-notes"
             rows={2}
             maxLength={500}
-            placeholder="e.g., Size M, forest green or navy blue"
+            placeholder={t.wishlist.notesPlaceholder}
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
           />
@@ -283,8 +285,8 @@ export function WishlistEditor({
         {formError && <Alert tone="danger">{formError}</Alert>}
 
         <Button type="submit" variant="outline" size="sm">
-          <Plus className="h-4 w-4 text-emerald-700" />
-          Add to List
+          <Plus className="h-4 w-4 text-[#1b4332]" />
+          {t.wishlist.addToList}
         </Button>
       </form>
 
@@ -297,9 +299,7 @@ export function WishlistEditor({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
         <p className="text-xs text-stone-500">
-          {dirty
-            ? 'You have unsaved wish list changes.'
-            : 'Only the person who drew your name can see your wish list.'}
+          {dirty ? t.wishlist.unsavedHint : t.wishlist.savedHint}
         </p>
         <Button
           size="lg"
@@ -308,10 +308,10 @@ export function WishlistEditor({
         >
           <Send className="h-4 w-4" />
           {saving
-            ? 'Saving...'
+            ? t.wishlist.saving
             : drawIsDrawn
-              ? 'Save & Notify My Secret Santa'
-              : 'Save Wish List'}
+              ? t.wishlist.saveAndNotify
+              : t.wishlist.saveOnly}
         </Button>
       </div>
     </div>

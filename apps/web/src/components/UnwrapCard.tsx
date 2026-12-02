@@ -1,5 +1,6 @@
 import { Eye, EyeOff, Gift, Sparkles } from 'lucide-react';
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { formatTemplate, useI18n } from '@/lib/i18n';
 import { Button } from './ui';
 
 interface UnwrapCardProps {
@@ -39,6 +40,7 @@ export function UnwrapCard({
   revealing,
   onReveal,
 }: UnwrapCardProps) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchingRef = useRef(false);
   const triggeredRef = useRef(false);
@@ -68,7 +70,6 @@ export function UnwrapCard({
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle metallic sheen stripes
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 12;
     for (let x = -height; x < width + height; x += 36) {
@@ -78,7 +79,6 @@ export function UnwrapCard({
       ctx.stroke();
     }
 
-    // Velvet cranberry cross ribbon
     const ribbonGrad = ctx.createLinearGradient(0, 0, width, height);
     ribbonGrad.addColorStop(0, '#be123c');
     ribbonGrad.addColorStop(0.5, '#e11d48');
@@ -87,16 +87,14 @@ export function UnwrapCard({
     ctx.fillRect(width / 2 - 15, 0, 30, height);
     ctx.fillRect(0, height / 2 - 13, width, 26);
 
-    // Gold ribbon trim lines
     ctx.fillStyle = 'rgba(254, 243, 199, 0.75)';
     ctx.fillRect(width / 2 - 17, 0, 2, height);
     ctx.fillRect(width / 2 + 15, 0, 2, height);
     ctx.fillRect(0, height / 2 - 15, width, 2);
     ctx.fillRect(0, height / 2 + 13, width, 2);
 
-    // Center foil pill label
     ctx.fillStyle = 'rgba(20, 83, 45, 0.92)';
-    const pillW = 246;
+    const pillW = 264;
     const pillH = 38;
     const px = (width - pillW) / 2;
     const py = (height - pillH) / 2;
@@ -108,14 +106,14 @@ export function UnwrapCard({
     ctx.stroke();
 
     ctx.fillStyle = '#fffbeb';
-    ctx.font = '600 14px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '600 13.5px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('✨ Scratch foil to reveal ✨', width / 2, height / 2);
+    ctx.fillText(t.unwrap.scratchCanvasText, width / 2, height / 2);
 
     triggeredRef.current = false;
     strokeCountRef.current = 0;
-  }, [matchName]);
+  }, [matchName, t.unwrap.scratchCanvasText]);
 
   async function triggerReveal() {
     if (triggeredRef.current || revealing || matchName) return;
@@ -156,7 +154,6 @@ export function UnwrapCard({
 
   return (
     <div className="relative overflow-hidden rounded-[2rem] border border-emerald-400/25 bg-gradient-to-br from-[#062e23] via-[#0c4a39] to-[#134e4a] p-6 sm:p-9 text-center text-white shadow-2xl shadow-emerald-950/25">
-      {/* Ambient inner aura glows */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-20 -left-16 h-56 w-56 rounded-full bg-amber-400/20 blur-3xl"
@@ -166,7 +163,6 @@ export function UnwrapCard({
         className="pointer-events-none absolute -bottom-24 -right-14 h-64 w-64 rounded-full bg-rose-500/20 blur-3xl"
       />
 
-      {/* Twinkling stars */}
       {TWINKLE_STARS.map((pos, idx) => (
         <Sparkles
           key={idx}
@@ -180,13 +176,13 @@ export function UnwrapCard({
         <div className="relative z-10">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3.5 py-1 text-xs font-semibold text-amber-100 backdrop-blur-xs">
             <Gift className="h-3.5 w-3.5 text-amber-300" />
-            Hi {participantName}, your secret match is ready!
+            {formatTemplate(t.unwrap.readyBadge, { name: participantName })}
           </div>
 
           <div className="relative mx-auto mt-6 w-full max-w-[380px] overflow-hidden rounded-3xl border-2 border-amber-300/70 bg-amber-50 shadow-xl shadow-black/25">
             <div className="flex h-[176px] items-center justify-center bg-gradient-to-br from-amber-50 via-white to-rose-50 text-emerald-950">
               <span className="font-display text-xl font-bold tracking-wide text-emerald-900/60">
-                {revealing ? 'Unwrapping...' : 'Who did you get?'}
+                {revealing ? t.unwrap.unwrapping : t.unwrap.whoDidYouGet}
               </span>
             </div>
             <canvas
@@ -219,7 +215,7 @@ export function UnwrapCard({
               className="w-full sm:w-auto"
             >
               <Sparkles className="h-4 w-4 text-rose-700" />
-              {revealing ? 'Unwrapping your gift...' : 'Tap to Unwrap Gift'}
+              {revealing ? t.unwrap.unwrappingButton : t.unwrap.tapToUnwrap}
             </Button>
           </div>
         </div>
@@ -250,7 +246,7 @@ export function UnwrapCard({
 
           <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-200">
             <Sparkles className="h-3 w-3 text-amber-300" />
-            You are buying a gift for
+            {t.unwrap.buyingFor}
           </p>
 
           <div className="mx-auto mt-5 max-w-md rounded-3xl border border-amber-300/35 bg-white/10 px-6 py-6 backdrop-blur-sm animate-gift-pop">
@@ -274,12 +270,12 @@ export function UnwrapCard({
               {hidden ? (
                 <>
                   <Eye className="h-3.5 w-3.5" />
-                  Show Name
+                  {t.unwrap.showName}
                 </>
               ) : (
                 <>
                   <EyeOff className="h-3.5 w-3.5" />
-                  Hide Name (Privacy)
+                  {t.unwrap.hideName}
                 </>
               )}
             </button>

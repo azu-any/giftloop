@@ -14,53 +14,13 @@ import {
   Textarea,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
-const HOW_IT_WORKS = [
-  {
-    num: '01',
-    color: 'text-[#d94832]',
-    title: 'Add your people',
-    body: 'Enter names along with a WhatsApp phone number or email. Include yourself if you are playing too.',
-  },
-  {
-    num: '02',
-    color: 'text-[#c98200]',
-    title: 'Send private magic links',
-    body: 'Tap once per person to send their secret link in WhatsApp or SMS. The message never contains the drawn name.',
-  },
-  {
-    num: '03',
-    color: 'text-[#1b4332]',
-    title: 'Scratch to unwrap & share wish lists',
-    body: 'Everyone scratches off their match card and adds gift ideas—automatically alerting their Secret Santa.',
-  },
-] as const;
-
-const FAQS = [
-  {
-    q: 'Do participants need to create an account?',
-    a: 'No. Neither you nor your group ever creates an account or password. Your organizer page uses a unique private Admin Code (plus an optional passcode), and each participant gets their own unguessable link.',
-  },
-  {
-    q: 'If I send the WhatsApp links myself, will I see who got whom?',
-    a: 'Never. The WhatsApp message only includes that person’s personal link—not the name they drew. Even on your organizer dashboard, matches stay hidden by default and you only see whether someone has opened their link or added a wish list.',
-  },
-  {
-    q: 'How does my Secret Santa find out when I submit my wish list?',
-    a: 'When someone opens their match, they can turn on free browser push notifications right on the page (no email or app store needed). If an email address was added and the host configured email, we can also send an email alert—all without revealing who their Santa is.',
-  },
-  {
-    q: 'What if someone drops out or accidentally deletes their link?',
-    a: 'If someone lost their link, you can simply tap WhatsApp or Copy Link next to their name again—it stays the same until reset. If you need to add or remove someone after drawing, open the Emergency & Reset Controls to reset the draw and generate fresh links.',
-  },
-  {
-    q: 'How long is our draw stored, and can I self-host GiftLoop?',
-    a: 'Every draw automatically expires and deletes itself 90 days after your exchange date so personal details don’t linger forever. GiftLoop is also open-source and runs in a single Docker container or on your own free Cloudflare Workers account.',
-  },
-] as const;
+const STEP_COLORS = ['text-[#d94832]', 'text-[#c98200]', 'text-[#1b4332]'] as const;
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   const [name, setName] = useState('');
   const [budget, setBudget] = useState('');
@@ -91,9 +51,7 @@ export function HomePage() {
       navigate(`/manage/${result.adminToken}`);
     } catch (err) {
       setCreateError(
-        err instanceof ApiError
-          ? err.message
-          : 'Could not create draw. Please try again.',
+        err instanceof ApiError ? err.message : t.home.createErrorFallback,
       );
     } finally {
       setCreating(false);
@@ -105,7 +63,7 @@ export function HomePage() {
     setResumeError(null);
     const token = extractAdminToken(resumeInput);
     if (!token) {
-      setResumeError('Paste a valid Admin Code or /manage/... link.');
+      setResumeError(t.home.resumeError);
       return;
     }
     navigate(`/manage/${token}`);
@@ -115,12 +73,12 @@ export function HomePage() {
     <div className="min-h-screen flex flex-col">
       <BrandHeader
         rightSlot={
-          <nav className="flex items-center gap-5 text-sm font-medium text-stone-600">
+          <nav className="hidden sm:flex items-center gap-5 text-sm font-medium text-stone-600">
             <a href="#how-it-works" className="hover:text-stone-900 transition-colors">
-              How it works
+              {t.nav.howItWorks}
             </a>
             <a href="#faq" className="hover:text-stone-900 transition-colors">
-              FAQ
+              {t.nav.faq}
             </a>
           </nav>
         }
@@ -133,14 +91,14 @@ export function HomePage() {
           <div className="lg:col-span-5 lg:pt-3 space-y-7">
             <div className="space-y-4">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d94832]">
-                Free Secret Santa &amp; Gift Exchange
+                {t.home.eyebrow}
               </p>
 
               <h1 className="font-display text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl leading-[1.08]">
-                Draw names with friends &amp; family,{' '}
+                {t.home.titleLead}{' '}
                 <span className="relative inline-block">
                   <span className="italic bg-gradient-to-r from-emerald-800 via-rose-600 to-amber-600 bg-clip-text text-transparent">
-                    right in WhatsApp.
+                    {t.home.titleHighlight}
                   </span>
                   <svg
                     aria-hidden="true"
@@ -160,9 +118,7 @@ export function HomePage() {
               </h1>
 
               <p className="pt-1 text-base leading-relaxed text-stone-600">
-                No logins, no spammy emails, and no peeking. Great for friend groups,
-                families, or coworkers—create your draw, share private links on
-                WhatsApp, and let wish list alerts do the rest.
+                {t.home.subtitle}
               </p>
             </div>
 
@@ -170,25 +126,25 @@ export function HomePage() {
             <div className="rounded-2xl border border-stone-900/10 bg-[#f4ede1]/80 p-4 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
                 <KeyRound className="h-4 w-4 text-[#1b4332]" />
-                Already started a draw?
+                {t.home.resumeTitle}
               </div>
               <p className="mt-1 text-xs text-stone-600">
-                Paste your private Admin Code or{' '}
+                {t.home.resumeHintPrefix}{' '}
                 <code className="rounded bg-white/80 px-1 py-0.5 text-[11px] text-stone-700">
                   /manage/...
                 </code>{' '}
-                link to jump back in.
+                {t.home.resumeHintSuffix}
               </p>
               <form onSubmit={handleResume} className="mt-3 flex gap-2">
                 <Input
-                  aria-label="Admin Code or Link"
-                  placeholder="Paste code or URL..."
+                  aria-label={t.home.resumeTitle}
+                  placeholder={t.home.resumePlaceholder}
                   className="h-10 bg-white"
                   value={resumeInput}
                   onChange={(e) => setResumeInput(e.target.value)}
                 />
                 <Button type="submit" variant="outline" className="h-10 shrink-0">
-                  Open
+                  {t.home.resumeButton}
                 </Button>
               </form>
               {resumeError && (
@@ -200,29 +156,21 @@ export function HomePage() {
           {/* Right column: Tactile Create Draw stationery card */}
           <Card className="lg:col-span-7">
             <CardHeader className="border-b border-dashed border-stone-200 pb-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl font-bold text-stone-900">
-                  Start a new draw
-                </h2>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11px] font-bold text-[#92400e]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#d94832]" />
-                  Takes 30 seconds
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-stone-500">
-                Name your exchange and add participants on the next screen.
-              </p>
+              <h2 className="font-display text-2xl font-bold text-stone-900">
+                {t.home.createTitle}
+              </h2>
+              <p className="mt-1 text-sm text-stone-500">{t.home.createSubtitle}</p>
             </CardHeader>
 
             <CardContent className="pt-5">
               <form onSubmit={handleCreate} className="space-y-4">
                 <div>
-                  <Label htmlFor="draw-name">Draw name *</Label>
+                  <Label htmlFor="draw-name">{t.home.drawNameLabel}</Label>
                   <Input
                     id="draw-name"
                     required
                     maxLength={80}
-                    placeholder="e.g., Holiday Gift Exchange 2026"
+                    placeholder={t.home.drawNamePlaceholder}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -230,17 +178,17 @@ export function HomePage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="draw-budget">Spending budget (optional)</Label>
+                    <Label htmlFor="draw-budget">{t.home.budgetLabel}</Label>
                     <Input
                       id="draw-budget"
                       maxLength={40}
-                      placeholder="e.g., $35 or €30"
+                      placeholder={t.home.budgetPlaceholder}
                       value={budget}
                       onChange={(e) => setBudget(e.target.value)}
                     />
                   </div>
                   <div>
-                    <Label htmlFor="draw-date">Exchange date (optional)</Label>
+                    <Label htmlFor="draw-date">{t.home.eventDateLabel}</Label>
                     <Input
                       id="draw-date"
                       type="date"
@@ -251,12 +199,12 @@ export function HomePage() {
                 </div>
 
                 <div>
-                  <Label htmlFor="draw-notes">Group note or rules (optional)</Label>
+                  <Label htmlFor="draw-notes">{t.home.notesLabel}</Label>
                   <Textarea
                     id="draw-notes"
                     rows={2}
                     maxLength={1000}
-                    placeholder="e.g., Bring wrapped gifts to Grandma's house by 6 PM!"
+                    placeholder={t.home.notesPlaceholder}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                   />
@@ -266,19 +214,16 @@ export function HomePage() {
                   <div className="flex items-center gap-1.5">
                     <Lock className="h-3.5 w-3.5 text-[#1b4332]" />
                     <Label htmlFor="draw-passcode" className="mb-0">
-                      Organizer passcode (optional)
+                      {t.home.passcodeLabel}
                     </Label>
                   </div>
-                  <p className="mt-0.5 text-xs text-stone-500">
-                    Extra lock if your admin link is opened on another device. Leave
-                    blank for link-only access.
-                  </p>
+                  <p className="mt-0.5 text-xs text-stone-500">{t.home.passcodeHint}</p>
                   <Input
                     id="draw-passcode"
                     type="password"
                     minLength={4}
                     maxLength={64}
-                    placeholder="At least 4 characters"
+                    placeholder={t.home.passcodePlaceholder}
                     className="mt-2 h-10 bg-white"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
@@ -288,7 +233,7 @@ export function HomePage() {
                 {createError && <Alert tone="danger">{createError}</Alert>}
 
                 <Button type="submit" size="lg" className="w-full" disabled={creating}>
-                  {creating ? 'Creating draw...' : 'Create Gift Draw'}
+                  {creating ? t.home.creatingButton : t.home.createButton}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </form>
@@ -303,18 +248,18 @@ export function HomePage() {
         >
           <div className="max-w-xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#1b4332]">
-              How it works
+              {t.home.howEyebrow}
             </p>
             <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-stone-900">
-              Three quick steps, zero sign-ups.
+              {t.home.howTitle}
             </h2>
           </div>
 
           <div className="mt-8 grid gap-8 sm:grid-cols-3">
-            {HOW_IT_WORKS.map((step) => (
+            {t.home.steps.map((step, idx) => (
               <div key={step.num} className="space-y-2.5">
                 <span
-                  className={`font-display text-4xl font-bold leading-none ${step.color}`}
+                  className={`font-display text-4xl font-bold leading-none ${STEP_COLORS[idx]}`}
                 >
                   {step.num}
                 </span>
@@ -335,19 +280,18 @@ export function HomePage() {
           <div className="grid gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-4 space-y-2">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d94832]">
-                FAQ
+                {t.home.faqEyebrow}
               </p>
               <h2 className="font-display text-3xl font-bold tracking-tight text-stone-900">
-                Common questions
+                {t.home.faqTitle}
               </h2>
               <p className="text-sm leading-relaxed text-stone-600">
-                Everything about privacy, WhatsApp links, wish list notifications, and
-                running your own copy.
+                {t.home.faqSubtitle}
               </p>
             </div>
 
             <div className="lg:col-span-8 divide-y divide-stone-200/90 rounded-2xl border border-stone-900/10 bg-[#fffdf9] overflow-hidden">
-              {FAQS.map((item, idx) => {
+              {t.home.faqs.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
                   <div key={item.q}>
@@ -380,8 +324,7 @@ export function HomePage() {
       </main>
 
       <footer className="mt-16 border-t border-stone-900/10 py-6 text-center text-xs text-stone-500">
-        GiftLoop · Free, account-less gift exchange for friends &amp; family · Draws
-        auto-expire 90 days after the exchange date
+        {t.home.footer}
       </footer>
     </div>
   );
