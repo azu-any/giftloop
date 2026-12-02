@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.wrangler/
+
+# Local data & env
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+.dev.vars
+
+# OS & editor
+.DS_Store
+*.log

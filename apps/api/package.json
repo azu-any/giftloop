@@ -1,0 +1,25 @@
+{
+  "name": "@onlinedraw/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "@libsql/client": "^0.14.0",
+    "@onlinedraw/shared": "*",
+    "drizzle-orm": "^0.40.0",
+    "hono": "^4.7.4",
+    "nodemailer": "^6.10.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250310.0",
+    "@types/nodemailer": "^6.4.17",
+    "drizzle-kit": "^0.30.5"
+  }
+}
