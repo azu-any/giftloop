@@ -1,0 +1,32 @@
+services:
+  giftloop:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: giftloop
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      # Set this to your public URL when hosting behind a reverse proxy or Cloudflare Tunnel
+      APP_URL: "${APP_URL:-http://localhost:3000}"
+      DATABASE_PATH: "file:/data/app.db"
+      # Optional: leave blank to auto-generate and persist in SQLite on first boot
+      SESSION_SECRET: "${SESSION_SECRET:-}"
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
+      VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}"
+      VAPID_SUBJECT: "${VAPID_SUBJECT:-mailto:admin@giftloop.local}"
+      # Optional email notifications (Resend or SMTP)
+      RESEND_API_KEY: "${RESEND_API_KEY:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_SECURE: "${SMTP_SECURE:-false}"
+    volumes:
+      - giftloop_data:/data
+
+volumes:
+  giftloop_data:

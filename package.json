@@ -11,9 +11,17 @@
     "test": "npm --workspace=@onlinedraw/shared run test && npm --workspace=@onlinedraw/api run test",
     "typecheck": "npm --workspace=@onlinedraw/shared run typecheck && npm --workspace=@onlinedraw/api run typecheck && npm --workspace=@onlinedraw/web run typecheck",
     "build:web": "npm --workspace=@onlinedraw/web run build",
+    "build:api": "npm --workspace=@onlinedraw/api run build",
+    "build": "npm run build:web && npm run build:api",
     "dev:api": "npm --workspace=@onlinedraw/api run dev",
     "dev:web": "npm --workspace=@onlinedraw/web run dev",
-    "db:generate": "npm --workspace=@onlinedraw/api run db:generate"
+    "start": "npm --workspace=@onlinedraw/api run start",
+    "db:generate": "npm --workspace=@onlinedraw/api run db:generate",
+    "generate-secrets": "node scripts/generate-secrets.mjs",
+    "cf:dev": "npm run build:web && npx wrangler dev",
+    "cf:deploy": "npm run build:web && npx wrangler deploy",
+    "cf:migrate:local": "npx wrangler d1 migrations apply giftloop-db --local",
+    "cf:migrate:remote": "npx wrangler d1 migrations apply giftloop-db --remote"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

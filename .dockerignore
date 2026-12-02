@@ -1,0 +1,15 @@
+.git
+.wrangler
+node_modules
+apps/*/node_modules
+packages/*/node_modules
+apps/*/dist
+data
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+.dev.vars
+.DS_Store
+*.log

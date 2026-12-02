@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/entry.node.ts",
-    "start": "tsx src/entry.node.ts",
+    "build": "esbuild src/entry.node.ts --bundle --platform=node --target=node22 --format=esm --external:@libsql/client --external:nodemailer --external:hono --external:@hono/node-server --external:drizzle-orm --external:zod --outfile=dist/entry.node.mjs",
+    "start": "node dist/entry.node.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate"

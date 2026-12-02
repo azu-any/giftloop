@@ -1,0 +1,23 @@
+name = "giftloop"
+main = "apps/api/src/entry.worker.ts"
+compatibility_date = "2025-03-01"
+
+[assets]
+directory = "apps/web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Replace database_id after running: npx wrangler d1 create giftloop-db
+[[d1_databases]]
+binding = "DB"
+database_name = "giftloop-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "apps/api/drizzle"
+
+# Daily 03:00 UTC sweep for 90-day expired draws
+[triggers]
+crons = ["0 3 * * *"]
+
+[vars]
+VAPID_SUBJECT = "mailto:admin@giftloop.app"
