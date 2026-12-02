@@ -9,7 +9,10 @@
   ],
   "scripts": {
     "test": "npm --workspace=@onlinedraw/shared run test && npm --workspace=@onlinedraw/api run test",
-    "typecheck": "npm --workspace=@onlinedraw/shared run typecheck && npm --workspace=@onlinedraw/api run typecheck",
+    "typecheck": "npm --workspace=@onlinedraw/shared run typecheck && npm --workspace=@onlinedraw/api run typecheck && npm --workspace=@onlinedraw/web run typecheck",
+    "build:web": "npm --workspace=@onlinedraw/web run build",
+    "dev:api": "npm --workspace=@onlinedraw/api run dev",
+    "dev:web": "npm --workspace=@onlinedraw/web run dev",
     "db:generate": "npm --workspace=@onlinedraw/api run db:generate"
   },
   "devDependencies": {

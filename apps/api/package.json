@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/entry.node.ts",
+    "start": "tsx src/entry.node.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate"
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250310.0",
     "@types/nodemailer": "^6.4.17",
-    "drizzle-kit": "^0.30.5"
+    "drizzle-kit": "^0.30.5",
+    "tsx": "^4.19.3"
   }
 }

@@ -1,0 +1,17 @@
+{
+  "name": "GiftLoop — Gift Exchange for Friends & Family",
+  "short_name": "GiftLoop",
+  "description": "Free, zero-account Secret Santa draws for friends and family with WhatsApp invites and wish lists.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
