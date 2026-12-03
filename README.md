@@ -3,6 +3,8 @@
 A free, zero-account, self-hostable Secret Santa & gift exchange web app for friends, families, and teams.  
 Designed around **WhatsApp-first sharing**, **blind organizer privacy**, **interactive scratch-off reveals**, **anonymous wish list push alerts**, and **bilingual English/Spanish (`EN / ES`) support**.
 
+**Live Demo:** https://giftloop.azuanymila.me
+
 Built with end-to-end TypeScript so the **exact same codebase** deploys to:
 1. **Cloudflare Workers + D1** (24/7 free cloud hosting—no need to keep your computer on)
 2. **Docker + SQLite** (`docker compose up -d` for anyone who wants to self-host independently)
@@ -43,7 +45,7 @@ Built with end-to-end TypeScript so the **exact same codebase** deploys to:
 │   └── src/entry.node.ts    # Docker / Node server (API + static SPA + auto-migrations + sweep)
 ├── apps/web/              # React + Vite + Tailwind PWA (EN/ES i18n, Scratch reveal, Service Worker)
 ├── scripts/               # WebCrypto secret & VAPID key generator
-├── wrangler.toml          # Cloudflare Workers + D1 + Static Assets config
+├── wrangler.toml.example  # Cloudflare Workers + D1 + Static Assets template
 ├── Dockerfile             # Multi-stage production container (non-root, SQLite volume, healthcheck)
 └── docker-compose.yml     # One-command self-hosting
 ```
@@ -76,12 +78,13 @@ npm run dev:web   # terminal 2
 
 Cloudflare runs GiftLoop 24/7 on their free tier (your computer does not need to stay on).
 
-1. **Authenticate Wrangler and create your D1 database:**
+1. **Copy the Wrangler template, authenticate, and create your D1 database:**
    ```bash
+   cp wrangler.toml.example wrangler.toml
    npx wrangler login
    npx wrangler d1 create giftloop-db
    ```
-2. **Paste the returned `database_id`** into [`wrangler.toml`](wrangler.toml).
+2. **Paste the returned `database_id`** into your local `wrangler.toml` (which is gitignored so your personal config stays private).
 3. **Apply Drizzle SQL migrations to D1:**
    ```bash
    npm run cf:migrate:remote
@@ -132,3 +135,9 @@ Open **http://localhost:3000**!
 | `npm run generate-secrets` | Generates fresh `SESSION_SECRET` and P-256 VAPID keys via WebCrypto |
 | `npm run db:generate` | Generates a new Drizzle SQL migration after editing `apps/api/src/db/schema.ts` |
 | `npm run cf:deploy` | Builds frontend and deploys to Cloudflare Workers + D1 |
+
+---
+
+## License
+
+[MIT](LICENSE)

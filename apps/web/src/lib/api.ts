@@ -214,12 +214,15 @@ export const api = {
     });
   },
 
-  sendInviteEmails(adminToken: string, participantId?: string) {
+  sendInviteEmails(
+    adminToken: string,
+    options?: { participantId?: string; locale?: 'en' | 'es' },
+  ) {
     return apiFetch<{ sent: number; skipped: number; failed: number }>(
       `/api/manage/${encodeURIComponent(adminToken)}/send-emails`,
       {
         method: 'POST',
-        body: participantId ? JSON.stringify({ participantId }) : undefined,
+        body: options ? JSON.stringify(options) : undefined,
       },
     );
   },

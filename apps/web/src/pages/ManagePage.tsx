@@ -238,7 +238,10 @@ export function ManagePage() {
       setSendingAllEmails(true);
     }
     try {
-      const result = await api.sendInviteEmails(adminToken, participantId);
+      const result = await api.sendInviteEmails(adminToken, {
+        participantId,
+        locale,
+      });
       const text =
         formatTemplate(t.manage.emailsResult, { sent: result.sent }) +
         (result.skipped

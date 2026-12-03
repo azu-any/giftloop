@@ -2,6 +2,12 @@ name = "giftloop"
 main = "apps/api/src/entry.worker.ts"
 compatibility_date = "2025-03-01"
 
+# Uncomment below to deploy on a custom domain instead of *.workers.dev
+# workers_dev = false
+# routes = [
+#   { pattern = "giftloop.yourdomain.com", custom_domain = true }
+# ]
+
 [assets]
 directory = "apps/web/dist"
 binding = "ASSETS"
@@ -12,7 +18,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "giftloop-db"
-database_id = "9de5bf34-92a8-4444-987c-e502e6af5b55"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "apps/api/drizzle"
 
 # Daily 03:00 UTC sweep for 90-day expired draws
@@ -20,4 +26,6 @@ migrations_dir = "apps/api/drizzle"
 crons = ["0 3 * * *"]
 
 [vars]
-VAPID_SUBJECT = "mailto:admin@giftloop.app"
+# Optional: set to your public URL so email links always match your domain
+# APP_URL = "https://giftloop.yourdomain.com"
+VAPID_SUBJECT = "mailto:admin@example.com"

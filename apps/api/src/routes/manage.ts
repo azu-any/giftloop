@@ -41,6 +41,7 @@ import { sendParticipantInviteEmail } from '../notifications/dispatcher.js';
 const sendEmailsBodySchema = z
   .object({
     participantId: z.string().min(1).optional(),
+    locale: z.enum(['en', 'es']).optional(),
   })
   .optional();
 
@@ -531,9 +532,13 @@ export const manageRoute = new Hono<AppEnv>()
           participantName: person.name,
           drawName: draw.name,
           magicUrl: `${origin}/p/${person.inviteToken}`,
+          budget: draw.budget,
+          eventDate: draw.eventDate,
+          locale: parsed.data?.locale,
         });
         sent += 1;
-      } catch {
+      } catch (err) {
+        console.error('Failed to send invite email:', err);
         failed += 1;
       }
     }

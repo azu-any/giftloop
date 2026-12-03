@@ -1,23 +1,19 @@
 import {
-  buildParticipantInviteMessage,
   NOTIFICATION_COOLDOWN_MS,
+  type SupportedLocale,
 } from '@onlinedraw/shared';
 import { and, eq } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client.js';
 import { participants, pushSubscriptions } from '../db/schema.js';
+import {
+  renderInviteEmail,
+  renderWishlistUpdateEmail,
+} from './email-templates.js';
 import type {
   EmailProvider,
   WebPushSender,
   WishlistNotifyResult,
 } from './types.js';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export interface NotificationServices {
   emailProvider?: EmailProvider | null;
@@ -31,37 +27,25 @@ export async function sendParticipantInviteEmail(
     participantName: string;
     drawName: string;
     magicUrl: string;
+    budget?: string | null;
+    eventDate?: string | null;
+    locale?: SupportedLocale;
   },
 ): Promise<void> {
-  const text = buildParticipantInviteMessage({
+  const rendered = renderInviteEmail({
     participantName: params.participantName,
     drawName: params.drawName,
     magicUrl: params.magicUrl,
+    budget: params.budget,
+    eventDate: params.eventDate,
+    locale: params.locale,
   });
-
-  const safeName = escapeHtml(params.participantName);
-  const safeDraw = escapeHtml(params.drawName);
-  const safeUrl = escapeHtml(params.magicUrl);
-
-  const html = `
-    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-      <h2 style="margin-bottom: 12px;">You're invited to ${safeDraw}!</h2>
-      <p>Hi ${safeName},</p>
-      <p>Your Secret Santa match is ready. Open your private link to reveal who you drew and share your wish list:</p>
-      <p style="margin: 24px 0;">
-        <a href="${safeUrl}" style="background: #16a34a; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
-          Reveal My Match
-        </a>
-      </p>
-      <p style="font-size: 13px; color: #64748b;">Keep this link private—it belongs only to you.</p>
-    </div>
-  `.trim();
 
   await emailProvider.send({
     to: params.to,
-    subject: `Your match for "${params.drawName}" is ready!`,
-    text,
-    html,
+    subject: rendered.subject,
+    text: rendered.text,
+    html: rendered.html,
   });
 }
 
@@ -79,6 +63,7 @@ export async function notifyGiverOfWishlistUpdate(
     recipientName: string;
     lastNotifiedGiverAt: number | null;
     appUrl: string;
+    locale?: SupportedLocale;
     now?: number;
   },
 ): Promise<WishlistNotifyResult> {
@@ -150,27 +135,19 @@ export async function notifyGiverOfWishlistUpdate(
 
   if (services.emailProvider && giver.email) {
     try {
-      const safeDraw = escapeHtml(params.drawName);
-      const safeRecipient = escapeHtml(params.recipientName);
-      const safeGiver = escapeHtml(giver.name);
-      const safeUrl = escapeHtml(giverUrl);
+      const rendered = renderWishlistUpdateEmail({
+        giverName: giver.name,
+        recipientName: params.recipientName,
+        drawName: params.drawName,
+        giverUrl,
+        locale: params.locale,
+      });
 
       await services.emailProvider.send({
         to: giver.email,
-        subject: `${params.recipientName} updated their wish list for "${params.drawName}"`,
-        text: `Hi ${giver.name}! ${params.recipientName} just updated their wish list for "${params.drawName}". View their gift ideas here: ${giverUrl}`,
-        html: `
-          <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-            <h2 style="margin-bottom: 12px;">Wish list updated for ${safeDraw}</h2>
-            <p>Hi ${safeGiver},</p>
-            <p><strong>${safeRecipient}</strong> just updated their wish list! Open your private link to check out their gift ideas:</p>
-            <p style="margin: 24px 0;">
-              <a href="${safeUrl}" style="background: #16a34a; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
-                View Wish List
-              </a>
-            </p>
-          </div>
-        `.trim(),
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
       });
       emailSent = true;
     } catch {

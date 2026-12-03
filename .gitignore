@@ -5,7 +5,7 @@ node_modules/
 dist/
 .wrangler/
 
-# Local data & env
+# Local data, plans & env
 data/
 *.db
 *.db-wal
@@ -13,6 +13,9 @@ data/
 .env
 .env.local
 .dev.vars
+wrangler.toml
+PLAN.md
+*.plan.md
 
 # OS & editor
 .DS_Store

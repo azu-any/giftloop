@@ -138,6 +138,7 @@ export type WishlistItemInput = z.infer<typeof wishlistItemInputSchema>;
 export const saveWishlistSchema = z.object({
   items: z.array(wishlistItemInputSchema).max(MAX_WISHLIST_ITEMS),
   notifySanta: z.boolean().default(true),
+  locale: z.enum(['en', 'es']).optional(),
 });
 export type SaveWishlistInput = z.infer<typeof saveWishlistSchema>;
 

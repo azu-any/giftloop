@@ -263,6 +263,7 @@ export const participantRoute = new Hono<AppEnv>()
           recipientName: participant.name,
           lastNotifiedGiverAt: participant.lastNotifiedGiverAt,
           appUrl: getRequestOrigin(c),
+          locale: parsed.data.locale,
           now,
         },
       );

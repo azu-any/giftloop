@@ -140,7 +140,7 @@ export function ParticipantPage() {
     setSavingWishlist(true);
     setWishlistFeedback(null);
     try {
-      const res = await api.saveWishlist(token, { items, notifySanta });
+      const res = await api.saveWishlist(token, { items, notifySanta, locale });
       setData((prev) =>
         prev
           ? {
