@@ -12,7 +12,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "giftloop-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "9de5bf34-92a8-4444-987c-e502e6af5b55"
 migrations_dir = "apps/api/drizzle"
 
 # Daily 03:00 UTC sweep for 90-day expired draws

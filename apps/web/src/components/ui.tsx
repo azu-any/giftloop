@@ -1,4 +1,4 @@
-import { Gift } from 'lucide-react';
+import { Gift, User } from 'lucide-react';
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -9,7 +9,7 @@ import type {
 } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '@/lib/i18n';
-import { cn, getAvatarStyle, getInitials } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 type ButtonVariant =
   | 'primary'
@@ -36,7 +36,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   danger:
     'bg-[#c8322b] text-white hover:bg-[#a92620] shadow-[0_3px_0_rgba(127,29,29,0.25)]',
   whatsapp:
-    'bg-[#1c9c4a] text-white hover:bg-[#16823d] shadow-[0_3px_0_rgba(20,83,45,0.22)]',
+    'bg-[#1b4332] text-[#fffdf9] hover:bg-[#143326] shadow-[0_3px_0_rgba(12,35,25,0.28)]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -162,7 +162,7 @@ export function Alert({
 }
 
 export function ParticipantAvatar({
-  name,
+  name: _name,
   size = 'md',
 }: {
   name: string;
@@ -172,12 +172,11 @@ export function ParticipantAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-bold',
-        size === 'sm' ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm',
-        getAvatarStyle(name),
+        'inline-flex shrink-0 items-center justify-center rounded-xl border border-[#1b4332]/15 bg-[#f4ede1] text-[#1b4332]',
+        size === 'sm' ? 'h-8 w-8' : 'h-10 w-10',
       )}
     >
-      {getInitials(name)}
+      <User className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
     </span>
   );
 }

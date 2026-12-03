@@ -236,8 +236,8 @@ export function WishlistEditor({
           <Sparkles className="h-3.5 w-3.5" />
           {t.wishlist.addHeading}
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-2">
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+          <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
             <Label htmlFor="wl-title">{t.wishlist.itemNameLabel}</Label>
             <Input
               id="wl-title"
@@ -297,12 +297,10 @@ export function WishlistEditor({
         </Alert>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
-        <p className="text-xs text-stone-500">
-          {dirty ? t.wishlist.unsavedHint : t.wishlist.savedHint}
-        </p>
+      <div className="space-y-2.5 pt-1">
         <Button
           size="lg"
+          className="w-full"
           disabled={saving}
           onClick={() => void handleSave(true)}
         >
@@ -313,6 +311,9 @@ export function WishlistEditor({
               ? t.wishlist.saveAndNotify
               : t.wishlist.saveOnly}
         </Button>
+        <p className="text-center text-xs text-stone-500">
+          {dirty ? t.wishlist.unsavedHint : t.wishlist.savedHint}
+        </p>
       </div>
     </div>
   );

@@ -11,6 +11,10 @@ export interface ShareLinkParams extends InviteMessageParams {
   phone?: string | null;
 }
 
+export interface EmailShareLinkParams extends InviteMessageParams {
+  email?: string | null;
+}
+
 export interface AdminSelfShareParams {
   drawName: string;
   adminUrl: string;
@@ -57,6 +61,17 @@ export function buildSmsInviteUrl(params: ShareLinkParams): string {
   const phone = normalizePhoneForSms(params.phone);
   const body = encodeURIComponent(buildParticipantInviteMessage(params));
   return phone ? `sms:${phone}?body=${body}` : `sms:?body=${body}`;
+}
+
+export function buildMailtoInviteUrl(params: EmailShareLinkParams): string {
+  const email = params.email?.trim() ?? '';
+  const subject = encodeURIComponent(
+    params.locale === 'es'
+      ? `Tu enlace para "${params.drawName}" está listo`
+      : `Your match for "${params.drawName}" is ready!`,
+  );
+  const body = encodeURIComponent(buildParticipantInviteMessage(params));
+  return `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
 }
 
 export function buildAdminSelfWhatsAppUrl(params: AdminSelfShareParams): string {

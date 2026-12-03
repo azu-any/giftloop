@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAdminSelfWhatsAppUrl,
+  buildMailtoInviteUrl,
   buildSmsInviteUrl,
   buildWhatsAppInviteUrl,
   extractAdminToken,
@@ -61,6 +62,15 @@ describe('share-links helpers', () => {
     });
     expect(decodeURIComponent(spanishWa)).toContain('¡Hola Mamá!');
     expect(decodeURIComponent(spanishWa)).toContain('lista de deseos');
+
+    const mailto = buildMailtoInviteUrl({
+      email: 'mom@example.com',
+      participantName: 'Mom',
+      drawName: 'Holiday',
+      magicUrl: 'https://draw.example/p/xyz',
+    });
+    expect(mailto.startsWith('mailto:mom%40example.com?subject=')).toBe(true);
+    expect(decodeURIComponent(mailto)).toContain('https://draw.example/p/xyz');
   });
 
   it('extracts admin token from full URL, path, or bare code', () => {
