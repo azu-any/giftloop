@@ -1,4 +1,5 @@
 import {
+  createExclusionSchema,
   createParticipantSchema,
   emergencyRevealSchema,
   MAX_PARTICIPANTS,
@@ -22,11 +23,19 @@ import {
 import {
   type DrawRow,
   draws,
+  type ExclusionRow,
+  exclusions,
   type ParticipantRow,
   participants,
   pushSubscriptions,
+  qaMessages,
+  type WishlistItemRow,
+  wishlistItems,
 } from '../db/schema.js';
-import { generateDerangement } from '../domain/derangement.js';
+import {
+  generateDerangement,
+  ImpossibleDrawError,
+} from '../domain/derangement.js';
 import {
   computeExpiresAt,
   generateId,
@@ -45,7 +54,21 @@ const sendEmailsBodySchema = z
   })
   .optional();
 
-function serializeAdminParticipant(p: ParticipantRow) {
+function serializeAdminWishlistItem(item: WishlistItemRow) {
+  return {
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    priceHint: item.priceHint,
+    notes: item.notes,
+    sortOrder: item.sortOrder,
+  };
+}
+
+function serializeAdminParticipant(
+  p: ParticipantRow,
+  items: WishlistItemRow[] = [],
+) {
   return {
     id: p.id,
     name: p.name,
@@ -54,7 +77,16 @@ function serializeAdminParticipant(p: ParticipantRow) {
     inviteToken: p.inviteToken,
     viewedAt: p.viewedAt,
     wishlistUpdatedAt: p.wishlistUpdatedAt,
+    wishlistItems: items.map(serializeAdminWishlistItem),
     createdAt: p.createdAt,
+  };
+}
+
+function serializeExclusion(e: ExclusionRow) {
+  return {
+    id: e.id,
+    participantId: e.participantId,
+    excludedParticipantId: e.excludedParticipantId,
   };
 }
 
@@ -144,11 +176,40 @@ export const manageRoute = new Hono<AppEnv>()
       .where(eq(participants.drawId, draw.id))
       .orderBy(asc(participants.createdAt));
 
+    const itemsByParticipant = new Map<string, WishlistItemRow[]>();
+    if (roster.length > 0) {
+      const allItems = await services.db
+        .select()
+        .from(wishlistItems)
+        .where(
+          inArray(
+            wishlistItems.participantId,
+            roster.map((p) => p.id),
+          ),
+        )
+        .orderBy(asc(wishlistItems.sortOrder), asc(wishlistItems.createdAt));
+
+      for (const item of allItems) {
+        const list = itemsByParticipant.get(item.participantId) ?? [];
+        list.push(item);
+        itemsByParticipant.set(item.participantId, list);
+      }
+    }
+
+    const drawExclusions = await services.db
+      .select()
+      .from(exclusions)
+      .where(eq(exclusions.drawId, draw.id))
+      .orderBy(asc(exclusions.createdAt));
+
     return c.json(
       {
         locked: false as const,
         draw: serializeAdminDraw(draw),
-        participants: roster.map(serializeAdminParticipant),
+        participants: roster.map((p) =>
+          serializeAdminParticipant(p, itemsByParticipant.get(p.id) ?? []),
+        ),
+        exclusions: drawExclusions.map(serializeExclusion),
         capabilities: {
           email: Boolean(services.emailProvider),
           webPush: Boolean(services.webPushSender),
@@ -410,6 +471,155 @@ export const manageRoute = new Hono<AppEnv>()
 
     return c.json({ deleted: true }, 200);
   })
+  .post('/:adminToken/exclusions', async (c) => {
+    const resolved = await resolveDrawByAdminToken(c);
+    if (!resolved.ok) {
+      return c.json({ error: resolved.message }, resolved.status);
+    }
+    if (!resolved.unlocked) {
+      return c.json({ error: 'Passcode required', code: 'PASSCODE_REQUIRED' }, 401);
+    }
+
+    const { draw } = resolved;
+    if (draw.status !== 'draft') {
+      return c.json(
+        { error: 'Exclusion rules cannot be changed after the draw is completed' },
+        409,
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'Invalid JSON body' }, 400);
+    }
+
+    const parsed = createExclusionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Invalid exclusion rule' },
+        400,
+      );
+    }
+
+    const services = c.get('services');
+    const matchedParticipants = await services.db
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.drawId, draw.id),
+          inArray(participants.id, [
+            parsed.data.participantId,
+            parsed.data.excludedParticipantId,
+          ]),
+        ),
+      );
+
+    if (matchedParticipants.length < 2) {
+      return c.json({ error: 'Both participants must belong to this draw' }, 404);
+    }
+
+    const now = getNow(services);
+    const pairs = [
+      {
+        id: generateId(),
+        drawId: draw.id,
+        participantId: parsed.data.participantId,
+        excludedParticipantId: parsed.data.excludedParticipantId,
+        createdAt: now,
+      },
+      ...(parsed.data.mutual
+        ? [
+            {
+              id: generateId(),
+              drawId: draw.id,
+              participantId: parsed.data.excludedParticipantId,
+              excludedParticipantId: parsed.data.participantId,
+              createdAt: now,
+            },
+          ]
+        : []),
+    ];
+
+    for (const pair of pairs) {
+      await services.db
+        .insert(exclusions)
+        .values(pair)
+        .onConflictDoNothing({
+          target: [
+            exclusions.drawId,
+            exclusions.participantId,
+            exclusions.excludedParticipantId,
+          ],
+        });
+    }
+
+    const updatedExclusions = await services.db
+      .select()
+      .from(exclusions)
+      .where(eq(exclusions.drawId, draw.id))
+      .orderBy(asc(exclusions.createdAt));
+
+    return c.json(
+      { exclusions: updatedExclusions.map(serializeExclusion) },
+      201,
+    );
+  })
+  .delete('/:adminToken/exclusions/:exclusionId', async (c) => {
+    const resolved = await resolveDrawByAdminToken(c);
+    if (!resolved.ok) {
+      return c.json({ error: resolved.message }, resolved.status);
+    }
+    if (!resolved.unlocked) {
+      return c.json({ error: 'Passcode required', code: 'PASSCODE_REQUIRED' }, 401);
+    }
+
+    const { draw } = resolved;
+    if (draw.status !== 'draft') {
+      return c.json(
+        { error: 'Exclusion rules cannot be changed after the draw is completed' },
+        409,
+      );
+    }
+
+    const exclusionId = c.req.param('exclusionId');
+    const removeMutual = c.req.query('mutual') === 'true';
+    const services = c.get('services');
+
+    const [existing] = await services.db
+      .select()
+      .from(exclusions)
+      .where(and(eq(exclusions.id, exclusionId), eq(exclusions.drawId, draw.id)))
+      .limit(1);
+
+    if (!existing) {
+      return c.json({ error: 'Exclusion rule not found' }, 404);
+    }
+
+    await services.db.delete(exclusions).where(eq(exclusions.id, existing.id));
+
+    if (removeMutual) {
+      await services.db
+        .delete(exclusions)
+        .where(
+          and(
+            eq(exclusions.drawId, draw.id),
+            eq(exclusions.participantId, existing.excludedParticipantId),
+            eq(exclusions.excludedParticipantId, existing.participantId),
+          ),
+        );
+    }
+
+    const remaining = await services.db
+      .select()
+      .from(exclusions)
+      .where(eq(exclusions.drawId, draw.id))
+      .orderBy(asc(exclusions.createdAt));
+
+    return c.json({ deleted: true, exclusions: remaining.map(serializeExclusion) }, 200);
+  })
   .post('/:adminToken/draw', async (c) => {
     const resolved = await resolveDrawByAdminToken(c);
     if (!resolved.ok) {
@@ -440,7 +650,26 @@ export const manageRoute = new Hono<AppEnv>()
       );
     }
 
-    const assignments = generateDerangement(roster.map((p) => p.id));
+    const drawExclusions = await services.db
+      .select()
+      .from(exclusions)
+      .where(eq(exclusions.drawId, draw.id));
+
+    let assignments: Map<string, string>;
+    try {
+      assignments = generateDerangement(
+        roster.map((p) => p.id),
+        { exclusions: drawExclusions },
+      );
+    } catch (err) {
+      if (err instanceof ImpossibleDrawError) {
+        return c.json(
+          { error: err.message, code: 'IMPOSSIBLE_DRAW' },
+          400,
+        );
+      }
+      throw err;
+    }
     const now = getNow(services);
 
     for (const [giverId, recipientId] of assignments.entries()) {
@@ -646,6 +875,7 @@ export const manageRoute = new Hono<AppEnv>()
         .delete(pushSubscriptions)
         .where(inArray(pushSubscriptions.participantId, participantIds));
     }
+    await services.db.delete(qaMessages).where(eq(qaMessages.drawId, draw.id));
 
     const updatedRoster: ParticipantRow[] = [];
     for (const person of roster) {
@@ -676,7 +906,7 @@ export const manageRoute = new Hono<AppEnv>()
     return c.json(
       {
         status: 'draft' as const,
-        participants: updatedRoster.map(serializeAdminParticipant),
+        participants: updatedRoster.map((p) => serializeAdminParticipant(p)),
       },
       200,
     );

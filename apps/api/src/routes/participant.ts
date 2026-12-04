@@ -1,4 +1,9 @@
-import { pushSubscriptionSchema, saveWishlistSchema } from '@onlinedraw/shared';
+import {
+  createQaMessageSchema,
+  MAX_QA_MESSAGES_PER_THREAD,
+  pushSubscriptionSchema,
+  saveWishlistSchema,
+} from '@onlinedraw/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -9,11 +14,16 @@ import {
   type ParticipantRow,
   participants,
   pushSubscriptions,
+  type QaMessageRow,
+  qaMessages,
   type WishlistItemRow,
   wishlistItems,
 } from '../db/schema.js';
 import { generateId } from '../domain/tokens.js';
-import { notifyGiverOfWishlistUpdate } from '../notifications/dispatcher.js';
+import {
+  notifyGiverOfWishlistUpdate,
+  notifyParticipantOfQaMessage,
+} from '../notifications/dispatcher.js';
 
 const deletePushBodySchema = z
   .object({
@@ -29,6 +39,15 @@ function serializeWishlistItem(item: WishlistItemRow) {
     priceHint: item.priceHint,
     notes: item.notes,
     sortOrder: item.sortOrder,
+  };
+}
+
+function serializeQaMessage(msg: QaMessageRow) {
+  return {
+    id: msg.id,
+    senderRole: msg.senderRole,
+    body: msg.body,
+    createdAt: msg.createdAt,
   };
 }
 
@@ -91,10 +110,22 @@ async function loadMatchDetails(
     .where(eq(wishlistItems.participantId, recipient.id))
     .orderBy(asc(wishlistItems.sortOrder), asc(wishlistItems.createdAt));
 
+  const thread = await services.db
+    .select()
+    .from(qaMessages)
+    .where(
+      and(
+        eq(qaMessages.drawId, recipient.drawId),
+        eq(qaMessages.recipientId, recipient.id),
+      ),
+    )
+    .orderBy(asc(qaMessages.createdAt));
+
   return {
     name: recipient.name,
     wishlistUpdatedAt: recipient.wishlistUpdatedAt,
     wishlistItems: items.map(serializeWishlistItem),
+    qaMessages: thread.map(serializeQaMessage),
   };
 }
 
@@ -113,6 +144,17 @@ export const participantRoute = new Hono<AppEnv>()
       .from(wishlistItems)
       .where(eq(wishlistItems.participantId, participant.id))
       .orderBy(asc(wishlistItems.sortOrder), asc(wishlistItems.createdAt));
+
+    const myQa = await services.db
+      .select()
+      .from(qaMessages)
+      .where(
+        and(
+          eq(qaMessages.drawId, draw.id),
+          eq(qaMessages.recipientId, participant.id),
+        ),
+      )
+      .orderBy(asc(qaMessages.createdAt));
 
     const existingSubs = await services.db
       .select({ id: pushSubscriptions.id })
@@ -144,6 +186,7 @@ export const participantRoute = new Hono<AppEnv>()
           viewedAt: participant.viewedAt,
           wishlistUpdatedAt: participant.wishlistUpdatedAt,
           wishlistItems: myItems.map(serializeWishlistItem),
+          qaMessages: myQa.map(serializeQaMessage),
         },
         hasMatch,
         match,
@@ -237,9 +280,12 @@ export const participantRoute = new Hono<AppEnv>()
       insertedItems.push(...saved);
     }
 
+    const hasItems = insertedItems.length > 0;
+    const nextWishlistUpdatedAt = hasItems ? now : null;
+
     await services.db
       .update(participants)
-      .set({ wishlistUpdatedAt: now })
+      .set({ wishlistUpdatedAt: nextWishlistUpdatedAt })
       .where(eq(participants.id, participant.id));
 
     let notification = {
@@ -249,7 +295,7 @@ export const participantRoute = new Hono<AppEnv>()
       skippedCooldown: false,
     };
 
-    if (draw.status === 'drawn' && parsed.data.notifySanta) {
+    if (draw.status === 'drawn' && parsed.data.notifySanta && hasItems) {
       notification = await notifyGiverOfWishlistUpdate(
         services.db,
         {
@@ -271,7 +317,7 @@ export const participantRoute = new Hono<AppEnv>()
 
     return c.json(
       {
-        wishlistUpdatedAt: now,
+        wishlistUpdatedAt: nextWishlistUpdatedAt,
         wishlistItems: insertedItems
           .sort((a, b) => a.sortOrder - b.sortOrder)
           .map(serializeWishlistItem),
@@ -362,4 +408,182 @@ export const participantRoute = new Hono<AppEnv>()
       );
 
     return c.json({ subscribed: false }, 200);
+  })
+  .post('/:token/qa/match', async (c) => {
+    const resolved = await resolveParticipantByToken(c);
+    if (!resolved.ok) {
+      return c.json({ error: resolved.message }, resolved.status);
+    }
+
+    const { participant, draw } = resolved;
+    if (draw.status !== 'drawn' || !participant.assignedToId) {
+      return c.json({ error: 'The draw has not been completed yet' }, 409);
+    }
+    if (participant.viewedAt === null) {
+      return c.json({ error: 'Reveal your match before sending a question' }, 409);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'Invalid JSON body' }, 400);
+    }
+
+    const parsed = createQaMessageSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Invalid message' },
+        400,
+      );
+    }
+
+    const services = c.get('services');
+    const [recipient] = await services.db
+      .select()
+      .from(participants)
+      .where(eq(participants.id, participant.assignedToId))
+      .limit(1);
+
+    if (!recipient) {
+      return c.json({ error: 'Assigned recipient not found' }, 404);
+    }
+
+    const existing = await services.db
+      .select({ id: qaMessages.id })
+      .from(qaMessages)
+      .where(
+        and(
+          eq(qaMessages.drawId, draw.id),
+          eq(qaMessages.recipientId, recipient.id),
+        ),
+      );
+
+    if (existing.length >= MAX_QA_MESSAGES_PER_THREAD) {
+      return c.json(
+        { error: `Maximum of ${MAX_QA_MESSAGES_PER_THREAD} messages reached` },
+        400,
+      );
+    }
+
+    const now = getNow(services);
+    const [created] = await services.db
+      .insert(qaMessages)
+      .values({
+        id: generateId(),
+        drawId: draw.id,
+        recipientId: recipient.id,
+        senderRole: 'santa',
+        body: parsed.data.body,
+        createdAt: now,
+      })
+      .returning();
+
+    const notification = await notifyParticipantOfQaMessage(
+      services.db,
+      {
+        emailProvider: services.emailProvider,
+        webPushSender: services.webPushSender,
+      },
+      {
+        targetParticipant: recipient,
+        drawName: draw.name,
+        senderRole: 'santa',
+        recipientName: recipient.name,
+        messageBody: parsed.data.body,
+        appUrl: getRequestOrigin(c),
+        locale: parsed.data.locale,
+      },
+    );
+
+    return c.json({ message: serializeQaMessage(created!), notification }, 201);
+  })
+  .post('/:token/qa/self', async (c) => {
+    const resolved = await resolveParticipantByToken(c);
+    if (!resolved.ok) {
+      return c.json({ error: resolved.message }, resolved.status);
+    }
+
+    const { participant, draw } = resolved;
+    if (draw.status !== 'drawn') {
+      return c.json({ error: 'The draw has not been completed yet' }, 409);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'Invalid JSON body' }, 400);
+    }
+
+    const parsed = createQaMessageSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Invalid message' },
+        400,
+      );
+    }
+
+    const services = c.get('services');
+    const existing = await services.db
+      .select({ id: qaMessages.id })
+      .from(qaMessages)
+      .where(
+        and(
+          eq(qaMessages.drawId, draw.id),
+          eq(qaMessages.recipientId, participant.id),
+        ),
+      );
+
+    if (existing.length >= MAX_QA_MESSAGES_PER_THREAD) {
+      return c.json(
+        { error: `Maximum of ${MAX_QA_MESSAGES_PER_THREAD} messages reached` },
+        400,
+      );
+    }
+
+    const now = getNow(services);
+    const [created] = await services.db
+      .insert(qaMessages)
+      .values({
+        id: generateId(),
+        drawId: draw.id,
+        recipientId: participant.id,
+        senderRole: 'recipient',
+        body: parsed.data.body,
+        createdAt: now,
+      })
+      .returning();
+
+    const [giver] = await services.db
+      .select()
+      .from(participants)
+      .where(
+        and(
+          eq(participants.drawId, draw.id),
+          eq(participants.assignedToId, participant.id),
+        ),
+      )
+      .limit(1);
+
+    const notification = giver
+      ? await notifyParticipantOfQaMessage(
+          services.db,
+          {
+            emailProvider: services.emailProvider,
+            webPushSender: services.webPushSender,
+          },
+          {
+            targetParticipant: giver,
+            drawName: draw.name,
+            senderRole: 'recipient',
+            recipientName: participant.name,
+            messageBody: parsed.data.body,
+            appUrl: getRequestOrigin(c),
+            locale: parsed.data.locale,
+          },
+        )
+      : { notified: false, pushSent: 0, emailSent: false };
+
+    return c.json({ message: serializeQaMessage(created!), notification }, 201);
   });

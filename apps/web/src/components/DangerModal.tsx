@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { Button, Input, Label } from './ui';
 
@@ -28,6 +28,44 @@ export function DangerModal({
 }: DangerModalProps) {
   const { t } = useI18n();
   const [typed, setTyped] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    triggerRef.current = document.activeElement as HTMLElement | null;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) {
+        e.preventDefault();
+        setTyped('');
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      triggerRef.current?.focus();
+    };
+  }, [open, busy, onClose]);
 
   if (!open) return null;
 
@@ -44,11 +82,18 @@ export function DangerModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="danger-modal-title"
+      aria-describedby="danger-modal-desc"
     >
-      <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-xl">
+      <div
+        ref={dialogRef}
+        className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-xl"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 text-rose-800">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100"
+            >
               <AlertTriangle className="h-5 w-5" />
             </span>
             <h3 id="danger-modal-title" className="text-lg font-semibold">
@@ -58,14 +103,19 @@ export function DangerModal({
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer"
+            aria-label={t.a11y.closeModal}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 hover:text-stone-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-stone-600">{description}</p>
+        <p
+          id="danger-modal-desc"
+          className="mt-3 text-sm leading-relaxed text-stone-600"
+        >
+          {description}
+        </p>
 
         <form
           className="mt-4 space-y-4"
@@ -94,7 +144,11 @@ export function DangerModal({
             />
           </div>
 
-          {error && <p className="text-sm font-medium text-rose-700">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm font-medium text-rose-700">
+              {error}
+            </p>
+          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={handleClose} disabled={busy}>

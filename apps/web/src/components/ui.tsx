@@ -195,7 +195,7 @@ export function LanguageSwitcher() {
         onClick={() => setLocale('en')}
         aria-pressed={locale === 'en'}
         className={cn(
-          'rounded-md px-2 py-1 transition-colors cursor-pointer',
+          'rounded-md px-2 py-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332] focus-visible:ring-offset-1',
           locale === 'en'
             ? 'bg-[#1b4332] text-[#fffdf9]'
             : 'text-stone-600 hover:text-stone-900',
@@ -208,7 +208,7 @@ export function LanguageSwitcher() {
         onClick={() => setLocale('es')}
         aria-pressed={locale === 'es'}
         className={cn(
-          'rounded-md px-2 py-1 transition-colors cursor-pointer',
+          'rounded-md px-2 py-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332] focus-visible:ring-offset-1',
           locale === 'es'
             ? 'bg-[#1b4332] text-[#fffdf9]'
             : 'text-stone-600 hover:text-stone-900',
@@ -227,32 +227,44 @@ export function BrandHeader({
   subtitle?: string;
   rightSlot?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-900/10 bg-[#faf5ec]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <Link
-          to="/"
-          className="group inline-flex items-center gap-2.5 text-stone-900 shrink-0"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1b4332] text-[#f4c430] shadow-[0_2px_0_rgba(12,35,25,0.3)] transition-transform duration-150 group-hover:-rotate-3">
-            <Gift className="h-4.5 w-4.5" />
-          </span>
-          <span className="font-display text-xl font-bold tracking-tight text-stone-900">
-            GiftLoop
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-3 sm:gap-4">
-          {rightSlot ? (
-            rightSlot
-          ) : subtitle ? (
-            <span className="hidden sm:inline text-xs font-medium text-stone-500">
-              {subtitle}
+    <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[#1b4332] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#f4c430]"
+      >
+        {t.a11y.skipToContent}
+      </a>
+      <header className="sticky top-0 z-30 border-b border-stone-900/10 bg-[#faf5ec]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <Link
+            to="/"
+            className="group inline-flex items-center gap-2.5 rounded-xl text-stone-900 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332] focus-visible:ring-offset-2"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1b4332] text-[#f4c430] shadow-[0_2px_0_rgba(12,35,25,0.3)] transition-transform duration-150 group-hover:-rotate-3"
+            >
+              <Gift className="h-4.5 w-4.5" />
             </span>
-          ) : null}
-          <LanguageSwitcher />
+            <span className="font-display text-xl font-bold tracking-tight text-stone-900">
+              GiftLoop
+            </span>
+          </Link>
+
+          <div className="flex items-center gap-3 sm:gap-4">
+            {rightSlot ? (
+              rightSlot
+            ) : subtitle ? (
+              <span className="hidden sm:inline text-xs font-medium text-stone-600">
+                {subtitle}
+              </span>
+            ) : null}
+            <LanguageSwitcher />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

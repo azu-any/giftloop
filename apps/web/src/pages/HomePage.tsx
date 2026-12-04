@@ -16,7 +16,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
-const STEP_COLORS = ['text-[#d94832]', 'text-[#c98200]', 'text-[#1b4332]'] as const;
+const STEP_COLORS = ['text-[#b93824]', 'text-[#a16207]', 'text-[#1b4332]'] as const;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -73,24 +73,36 @@ export function HomePage() {
     <div className="min-h-screen flex flex-col">
       <BrandHeader
         rightSlot={
-          <nav className="hidden sm:flex items-center gap-5 text-sm font-medium text-stone-600">
-            <a href="#how-it-works" className="hover:text-stone-900 transition-colors">
+          <nav
+            aria-label="Primary"
+            className="hidden sm:flex items-center gap-5 text-sm font-medium text-stone-700"
+          >
+            <a
+              href="#how-it-works"
+              className="rounded-md px-1 py-0.5 hover:text-stone-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
+            >
               {t.nav.howItWorks}
             </a>
-            <a href="#faq" className="hover:text-stone-900 transition-colors">
+            <a
+              href="#faq"
+              className="rounded-md px-1 py-0.5 hover:text-stone-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
+            >
               {t.nav.faq}
             </a>
           </nav>
         }
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-14">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-14"
+      >
         {/* Top split: Editorial pitch + Create Draw card immediately */}
         <section className="grid gap-10 lg:grid-cols-12 items-start">
           {/* Left column: Headline + Resume box */}
           <div className="lg:col-span-5 lg:pt-3 space-y-7">
             <div className="space-y-4">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d94832]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b93824]">
                 {t.home.eyebrow}
               </p>
 
@@ -279,7 +291,7 @@ export function HomePage() {
         >
           <div className="grid gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-4 space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d94832]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b93824]">
                 {t.home.faqEyebrow}
               </p>
               <h2 className="font-display text-3xl font-bold tracking-tight text-stone-900">
@@ -298,20 +310,25 @@ export function HomePage() {
                     <button
                       type="button"
                       aria-expanded={isOpen}
+                      aria-controls={`faq-panel-${idx}`}
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left cursor-pointer hover:bg-[#faf6ee]/70 transition-colors"
+                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left cursor-pointer hover:bg-[#faf6ee]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1b4332]"
                     >
                       <span className="font-semibold text-sm sm:text-base text-stone-900">
                         {item.q}
                       </span>
                       <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 ${
+                        aria-hidden="true"
+                        className={`h-4 w-4 shrink-0 text-stone-600 transition-transform duration-200 ${
                           isOpen ? 'rotate-180 text-[#1b4332]' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-5 pb-4 text-sm leading-relaxed text-stone-600">
+                      <div
+                        id={`faq-panel-${idx}`}
+                        className="px-5 pb-4 text-sm leading-relaxed text-stone-600"
+                      >
                         {item.a}
                       </div>
                     )}

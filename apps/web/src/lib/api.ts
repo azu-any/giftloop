@@ -1,8 +1,11 @@
 import type {
   CreateDrawInput,
+  CreateExclusionInput,
   CreateParticipantInput,
+  CreateQaMessageInput,
   DrawStatus,
   PushSubscriptionInput,
+  QaSenderRole,
   SaveWishlistInput,
   UpdateDrawInput,
   UpdateParticipantInput,
@@ -60,6 +63,15 @@ export interface AdminDraw {
   hasPasscode: boolean;
 }
 
+export interface WishlistItem {
+  id: string;
+  title: string;
+  url: string | null;
+  priceHint: string | null;
+  notes: string | null;
+  sortOrder: number;
+}
+
 export interface AdminParticipant {
   id: string;
   name: string;
@@ -68,7 +80,27 @@ export interface AdminParticipant {
   inviteToken: string;
   viewedAt: number | null;
   wishlistUpdatedAt: number | null;
+  wishlistItems: WishlistItem[];
   createdAt: number;
+}
+
+export interface AdminExclusion {
+  id: string;
+  participantId: string;
+  excludedParticipantId: string;
+}
+
+export interface QaMessage {
+  id: string;
+  senderRole: QaSenderRole;
+  body: string;
+  createdAt: number;
+}
+
+export interface QaNotificationResult {
+  notified: boolean;
+  pushSent: number;
+  emailSent: boolean;
 }
 
 export type ManageDrawResponse =
@@ -86,25 +118,18 @@ export type ManageDrawResponse =
       locked: false;
       draw: AdminDraw;
       participants: AdminParticipant[];
+      exclusions: AdminExclusion[];
       capabilities: {
         email: boolean;
         webPush: boolean;
       };
     };
 
-export interface WishlistItem {
-  id: string;
-  title: string;
-  url: string | null;
-  priceHint: string | null;
-  notes: string | null;
-  sortOrder: number;
-}
-
 export interface MatchDetails {
   name: string;
   wishlistUpdatedAt: number | null;
   wishlistItems: WishlistItem[];
+  qaMessages: QaMessage[];
 }
 
 export interface ParticipantViewResponse {
@@ -123,6 +148,7 @@ export interface ParticipantViewResponse {
     viewedAt: number | null;
     wishlistUpdatedAt: number | null;
     wishlistItems: WishlistItem[];
+    qaMessages: QaMessage[];
   };
   hasMatch: boolean;
   match: MatchDetails | null;
@@ -204,6 +230,26 @@ export const api = {
     );
   },
 
+  addExclusion(adminToken: string, input: CreateExclusionInput) {
+    return apiFetch<{ exclusions: AdminExclusion[] }>(
+      `/api/manage/${encodeURIComponent(adminToken)}/exclusions`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteExclusion(adminToken: string, exclusionId: string, mutual = false) {
+    const query = mutual ? '?mutual=true' : '';
+    return apiFetch<{ deleted: true; exclusions: AdminExclusion[] }>(
+      `/api/manage/${encodeURIComponent(adminToken)}/exclusions/${encodeURIComponent(exclusionId)}${query}`,
+      {
+        method: 'DELETE',
+      },
+    );
+  },
+
   runDraw(adminToken: string) {
     return apiFetch<{
       status: 'drawn';
@@ -267,7 +313,7 @@ export const api = {
 
   saveWishlist(token: string, input: SaveWishlistInput) {
     return apiFetch<{
-      wishlistUpdatedAt: number;
+      wishlistUpdatedAt: number | null;
       wishlistItems: WishlistItem[];
       notification: {
         notified: boolean;
@@ -301,6 +347,26 @@ export const api = {
       {
         method: 'DELETE',
         body: endpoint ? JSON.stringify({ endpoint }) : undefined,
+      },
+    );
+  },
+
+  askMatchQuestion(token: string, input: CreateQaMessageInput) {
+    return apiFetch<{ message: QaMessage; notification: QaNotificationResult }>(
+      `/api/p/${encodeURIComponent(token)}/qa/match`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  replyToSanta(token: string, input: CreateQaMessageInput) {
+    return apiFetch<{ message: QaMessage; notification: QaNotificationResult }>(
+      `/api/p/${encodeURIComponent(token)}/qa/self`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
       },
     );
   },

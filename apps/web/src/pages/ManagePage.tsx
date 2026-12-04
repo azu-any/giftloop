@@ -6,12 +6,17 @@ import {
 } from '@onlinedraw/shared';
 import {
   AlertTriangle,
+  ArrowLeftRight,
+  ArrowRight,
+  Ban,
   Calendar,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
   Eye,
+  Heart,
   KeyRound,
   Lock,
   Mail,
@@ -68,6 +73,12 @@ export function ManagePage() {
   const [pEmail, setPEmail] = useState('');
   const [addingParticipant, setAddingParticipant] = useState(false);
   const [participantError, setParticipantError] = useState<string | null>(null);
+
+  const [exclPersonA, setExclPersonA] = useState('');
+  const [exclPersonB, setExclPersonB] = useState('');
+  const [exclMutual, setExclMutual] = useState(true);
+  const [addingExclusion, setAddingExclusion] = useState(false);
+  const [exclusionError, setExclusionError] = useState<string | null>(null);
 
   const [editingDetails, setEditingDetails] = useState(false);
   const [editName, setEditName] = useState('');
@@ -175,14 +186,64 @@ export function ManagePage() {
           ? {
               ...prev,
               participants: prev.participants.filter((p) => p.id !== participantId),
+              exclusions: prev.exclusions.filter(
+                (ex) =>
+                  ex.participantId !== participantId &&
+                  ex.excludedParticipantId !== participantId,
+              ),
             }
           : prev,
       );
+      if (exclPersonA === participantId) setExclPersonA('');
+      if (exclPersonB === participantId) setExclPersonB('');
     } catch (err) {
       setActionBanner({
         tone: 'danger',
         text: err instanceof ApiError ? err.message : 'Failed to remove participant.',
       });
+    }
+  }
+
+  async function handleAddExclusion(e: FormEvent) {
+    e.preventDefault();
+    if (!exclPersonA || !exclPersonB) return;
+    setExclusionError(null);
+    setAddingExclusion(true);
+    try {
+      const { exclusions: nextExclusions } = await api.addExclusion(adminToken, {
+        participantId: exclPersonA,
+        excludedParticipantId: exclPersonB,
+        mutual: exclMutual,
+      });
+      setData((prev) =>
+        prev && !prev.locked ? { ...prev, exclusions: nextExclusions } : prev,
+      );
+      setExclPersonA('');
+      setExclPersonB('');
+    } catch (err) {
+      setExclusionError(
+        err instanceof ApiError ? err.message : 'Could not add exclusion rule.',
+      );
+    } finally {
+      setAddingExclusion(false);
+    }
+  }
+
+  async function handleDeleteExclusion(exclusionId: string, mutual: boolean) {
+    setExclusionError(null);
+    try {
+      const { exclusions: nextExclusions } = await api.deleteExclusion(
+        adminToken,
+        exclusionId,
+        mutual,
+      );
+      setData((prev) =>
+        prev && !prev.locked ? { ...prev, exclusions: nextExclusions } : prev,
+      );
+    } catch (err) {
+      setExclusionError(
+        err instanceof ApiError ? err.message : 'Could not remove exclusion rule.',
+      );
     }
   }
 
@@ -221,9 +282,15 @@ export function ManagePage() {
         text: t.manage.drawnSuccess,
       });
     } catch (err) {
+      const isImpossible =
+        err instanceof ApiError && err.code === 'IMPOSSIBLE_DRAW';
       setActionBanner({
         tone: 'danger',
-        text: err instanceof ApiError ? err.message : 'Could not run draw.',
+        text: isImpossible
+          ? t.manage.exclusionsImpossibleError
+          : err instanceof ApiError
+            ? err.message
+            : 'Could not run draw.',
       });
     } finally {
       setRunningDraw(false);
@@ -417,12 +484,14 @@ export function ManagePage() {
     );
   }
 
-  const { draw, participants, capabilities } = data;
+  const { draw, participants, exclusions, capabilities } = data;
   const isDraft = draw.status === 'draft';
   const remainingNeeded = Math.max(0, MIN_PARTICIPANTS - participants.length);
   const anyParticipantHasEmail = participants.some((p) => Boolean(p.email));
   const openedCount = participants.filter((p) => p.viewedAt !== null).length;
-  const wishlistCount = participants.filter((p) => p.wishlistUpdatedAt !== null).length;
+  const wishlistCount = participants.filter(
+    (p) => p.wishlistItems.length > 0,
+  ).length;
   const openedPct = participants.length
     ? Math.round((openedCount / participants.length) * 100)
     : 0;
@@ -430,16 +499,50 @@ export function ManagePage() {
     ? Math.round((wishlistCount / participants.length) * 100)
     : 0;
 
+  const participantById = new Map(participants.map((p) => [p.id, p]));
+  const exclusionKeySet = new Set(
+    exclusions.map((ex) => `${ex.participantId}->${ex.excludedParticipantId}`),
+  );
+  const displayExclusions: Array<{
+    id: string;
+    aName: string;
+    bName: string;
+    mutual: boolean;
+  }> = [];
+  const seenMutualPairs = new Set<string>();
+  for (const ex of exclusions) {
+    const a = participantById.get(ex.participantId);
+    const b = participantById.get(ex.excludedParticipantId);
+    if (!a || !b) continue;
+    const isMutual = exclusionKeySet.has(
+      `${ex.excludedParticipantId}->${ex.participantId}`,
+    );
+    if (isMutual) {
+      const pairKey = [ex.participantId, ex.excludedParticipantId].sort().join('|');
+      if (seenMutualPairs.has(pairKey)) continue;
+      seenMutualPairs.add(pairKey);
+    }
+    displayExclusions.push({
+      id: ex.id,
+      aName: a.name,
+      bName: b.name,
+      mutual: isMutual,
+    });
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <BrandHeader subtitle={t.nav.organizerDashboard} />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12 space-y-7">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12 space-y-7"
+      >
         {/* Editorial Top Header (mirrors HomePage rhythm) */}
         <section className="flex flex-col gap-4 border-b border-dashed border-stone-300 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d94832]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b93824]">
                 {t.nav.organizerDashboard}
               </p>
               <span className="text-stone-300">·</span>
@@ -461,17 +564,30 @@ export function ManagePage() {
             <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-stone-600">
               {draw.budget && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#fffdf9] px-3 py-1">
-                  <Wallet className="h-3.5 w-3.5 text-[#c98200]" />
+                  <Wallet className="h-3.5 w-3.5 text-[#a16207]" aria-hidden="true" />
                   {t.manage.budgetPrefix}{' '}
                   <strong className="text-stone-900">{draw.budget}</strong>
                 </span>
               )}
               {draw.eventDate && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#fffdf9] px-3 py-1">
-                  <Calendar className="h-3.5 w-3.5 text-[#1b4332]" />
+                  <Calendar className="h-3.5 w-3.5 text-[#1b4332]" aria-hidden="true" />
                   {t.manage.exchangePrefix}{' '}
                   <strong className="text-stone-900">
                     {formatIsoDate(draw.eventDate, locale)}
+                  </strong>
+                </span>
+              )}
+              {!isDraft && displayExclusions.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#fffdf9] px-3 py-1">
+                  <Ban className="h-3.5 w-3.5 text-[#b93824]" aria-hidden="true" />
+                  <strong className="text-stone-900">
+                    {formatTemplate(
+                      displayExclusions.length === 1
+                        ? t.manage.exclusionsActiveSummary
+                        : t.manage.exclusionsActiveSummaryPlural,
+                      { count: displayExclusions.length },
+                    )}
                   </strong>
                 </span>
               )}
@@ -566,6 +682,7 @@ export function ManagePage() {
           {/* Primary Column: Roster or Invite Links */}
           <div className="lg:col-span-8 space-y-6">
             {isDraft ? (
+              <>
               <Card>
                 <CardHeader className="border-b border-dashed border-stone-200 pb-4">
                   <div className="flex items-center gap-2.5">
@@ -657,11 +774,13 @@ export function ManagePage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Remove ${p.name}`}
+                            aria-label={formatTemplate(t.a11y.removeItem, {
+                              name: p.name,
+                            })}
                             onClick={() => handleDeleteParticipant(p.id)}
-                            className="text-stone-400 hover:text-rose-700"
+                            className="text-stone-600 hover:text-rose-800"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </li>
                       ))}
@@ -690,12 +809,186 @@ export function ManagePage() {
                       onClick={handleRunDraw}
                       className="shrink-0"
                     >
-                      <Shuffle className="h-4 w-4" />
+                      <Shuffle className="h-4 w-4" aria-hidden="true" />
                       {runningDraw ? t.manage.drawingButton : t.manage.runDrawButton}
                     </Button>
                   </div>
                 </CardContent>
               </Card>
+
+              {participants.length >= 2 && (
+                <Card>
+                  <CardHeader className="border-b border-dashed border-stone-200 pb-4">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#b93824] text-white"
+                        aria-hidden="true"
+                      >
+                        <Ban className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-xl font-bold text-stone-900">
+                          {t.manage.exclusionsTitle}
+                          {displayExclusions.length > 0
+                            ? ` (${displayExclusions.length})`
+                            : ''}
+                        </h2>
+                        <p className="text-xs text-stone-600">
+                          {t.manage.exclusionsHint}
+                        </p>
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="pt-5 space-y-4">
+                    <form
+                      onSubmit={handleAddExclusion}
+                      className="rounded-xl border border-stone-200 bg-[#faf6ee] p-4 space-y-3"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <Label htmlFor="excl-person-a">
+                            {t.manage.exclusionsPersonALabel}
+                          </Label>
+                          <select
+                            id="excl-person-a"
+                            value={exclPersonA}
+                            onChange={(e) => {
+                              const nextA = e.target.value;
+                              setExclPersonA(nextA);
+                              if (nextA && nextA === exclPersonB) {
+                                setExclPersonB('');
+                              }
+                            }}
+                            className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 transition-colors focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/20"
+                          >
+                            <option value="">
+                              {t.manage.exclusionsSelectPlaceholder}
+                            </option>
+                            {participants.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="excl-person-b">
+                            {t.manage.exclusionsPersonBLabel}
+                          </Label>
+                          <select
+                            id="excl-person-b"
+                            value={exclPersonB}
+                            onChange={(e) => setExclPersonB(e.target.value)}
+                            className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 transition-colors focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/20"
+                          >
+                            <option value="">
+                              {t.manage.exclusionsSelectPlaceholder}
+                            </option>
+                            {participants
+                              .filter((p) => p.id !== exclPersonA)
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <label
+                          htmlFor="excl-mutual"
+                          className="inline-flex items-center gap-2.5 text-xs font-medium text-stone-700 cursor-pointer select-none"
+                        >
+                          <input
+                            id="excl-mutual"
+                            type="checkbox"
+                            checked={exclMutual}
+                            onChange={(e) => setExclMutual(e.target.checked)}
+                            className="h-4 w-4 rounded border-stone-300 accent-[#1b4332] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
+                          />
+                          <span>{t.manage.exclusionsMutualLabel}</span>
+                        </label>
+
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={
+                            !exclPersonA ||
+                            !exclPersonB ||
+                            exclPersonA === exclPersonB ||
+                            addingExclusion
+                          }
+                          className="shrink-0"
+                        >
+                          {addingExclusion
+                            ? t.manage.exclusionsAddingButton
+                            : t.manage.exclusionsAddButton}
+                        </Button>
+                      </div>
+                    </form>
+
+                    {exclusionError && <Alert tone="danger">{exclusionError}</Alert>}
+
+                    {displayExclusions.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-stone-300 bg-white/60 px-4 py-4 text-center text-xs text-stone-600">
+                        {t.manage.exclusionsEmpty}
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white overflow-hidden">
+                        {displayExclusions.map((rule) => (
+                          <li
+                            key={rule.id}
+                            className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                          >
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="font-semibold text-stone-900">
+                                {rule.aName}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-[#b93824] border border-rose-200">
+                                {rule.mutual ? (
+                                  <ArrowLeftRight
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <ArrowRight
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {rule.mutual
+                                  ? t.manage.exclusionsMutualConnector
+                                  : t.manage.exclusionsOneWayConnector}
+                              </span>
+                              <span className="font-semibold text-stone-900">
+                                {rule.bName}
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={formatTemplate(
+                                t.manage.exclusionsRemoveAria,
+                                { a: rule.aName, b: rule.bName },
+                              )}
+                              onClick={() =>
+                                handleDeleteExclusion(rule.id, rule.mutual)
+                              }
+                              className="text-stone-600 hover:text-rose-800 shrink-0"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+              </>
             ) : (
               <>
                 <Card>
@@ -708,17 +1001,40 @@ export function ManagePage() {
                         {t.manage.shareHint}
                       </p>
                     </div>
-                    {capabilities.email && anyParticipantHasEmail && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Button
                         size="sm"
-                        variant="secondary"
-                        disabled={sendingAllEmails}
-                        onClick={() => handleSendEmail()}
+                        variant="outline"
+                        onClick={() => {
+                          const allExpanded =
+                            participants.length > 0 &&
+                            participants.every((p) => expandedIds.has(p.id));
+                          setExpandedIds(
+                            allExpanded
+                              ? new Set()
+                              : new Set(participants.map((p) => p.id)),
+                          );
+                        }}
                       >
-                        <Mail className="h-3.5 w-3.5" />
-                        {sendingAllEmails ? t.manage.sending : t.manage.emailEveryone}
+                        <Heart className="h-3.5 w-3.5 text-[#1b4332]" />
+                        {participants.length > 0 &&
+                        participants.every((p) => expandedIds.has(p.id))
+                          ? t.manage.collapseAllWishlists
+                          : t.manage.expandAllWishlists}
                       </Button>
-                    )}
+
+                      {capabilities.email && anyParticipantHasEmail && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={sendingAllEmails}
+                          onClick={() => handleSendEmail()}
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          {sendingAllEmails ? t.manage.sending : t.manage.emailEveryone}
+                        </Button>
+                      )}
+                    </div>
                   </CardHeader>
 
                   <CardContent className="pt-4">
@@ -744,7 +1060,7 @@ export function ManagePage() {
                                 type="button"
                                 aria-expanded={isOpen}
                                 onClick={toggleOpen}
-                                className="group flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                                className="group flex items-center gap-3 min-w-0 flex-1 rounded-xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
                               >
                                 <ParticipantAvatar name={p.name} />
                                 <div className="min-w-0">
@@ -753,7 +1069,8 @@ export function ManagePage() {
                                       {p.name}
                                     </span>
                                     <ChevronDown
-                                      className={`h-4 w-4 shrink-0 text-stone-400 transition-transform duration-200 ${
+                                      aria-hidden="true"
+                                      className={`h-4 w-4 shrink-0 text-stone-600 transition-transform duration-200 ${
                                         isOpen ? 'rotate-180 text-[#1b4332]' : ''
                                       }`}
                                     />
@@ -765,27 +1082,25 @@ export function ManagePage() {
                                         : t.manage.pendingBadge}
                                     </Badge>
                                     <span className="text-xs text-stone-500">
-                                      {p.wishlistUpdatedAt
-                                        ? t.manage.wishlistReadyBadge
+                                      {p.wishlistItems.length > 0
+                                        ? `${t.manage.wishlistReadyBadge} (${p.wishlistItems.length})`
                                         : t.manage.noWishlistBadge}
                                     </span>
                                   </div>
                                 </div>
                               </button>
 
-                              <div className="overflow-x-auto pb-0.5 sm:pb-0">
-                                <ShareActions
-                                  participant={p}
-                                  drawName={draw.name}
-                                  emailEnabled={capabilities.email}
-                                  sendingEmail={sendingEmailId === p.id}
-                                  onSendEmail={(id) => handleSendEmail(id)}
-                                />
-                              </div>
+                              <ShareActions
+                                participant={p}
+                                drawName={draw.name}
+                                emailEnabled={capabilities.email}
+                                sendingEmail={sendingEmailId === p.id}
+                                onSendEmail={(id) => handleSendEmail(id)}
+                              />
                             </div>
 
                             {isOpen && (
-                              <div className="border-t border-dashed border-stone-200 bg-[#faf6ee]/80 px-4 py-3 sm:pl-[4.25rem]">
+                              <div className="border-t border-dashed border-stone-200 bg-[#faf6ee]/80 px-4 py-3.5 sm:pl-[4.25rem] space-y-3.5">
                                 {p.phone || p.email ? (
                                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-stone-600">
                                     {p.phone && (
@@ -812,6 +1127,63 @@ export function ManagePage() {
                                     {t.manage.noContactSaved}
                                   </p>
                                 )}
+
+                                <div className="border-t border-dashed border-stone-200/90 pt-3">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1b4332]">
+                                    <Heart className="h-3.5 w-3.5" />
+                                    {t.manage.wishlistLabel}
+                                    {p.wishlistItems.length > 0
+                                      ? ` (${p.wishlistItems.length})`
+                                      : ''}
+                                  </p>
+                                  {p.wishlistItems.length === 0 ? (
+                                    <p className="mt-1.5 text-xs text-stone-500">
+                                      {t.manage.noWishlistItemsYet}
+                                    </p>
+                                  ) : (
+                                    <ul className="mt-2 space-y-2">
+                                      {p.wishlistItems.map((item) => (
+                                        <li
+                                          key={item.id}
+                                          className="rounded-lg border border-stone-200/90 bg-white px-3 py-2.5 text-xs space-y-1.5"
+                                        >
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2 pt-0.5">
+                                              <span className="font-semibold text-stone-900">
+                                                {item.title}
+                                              </span>
+                                              {item.priceHint && (
+                                                <Badge tone="warning">
+                                                  {item.priceHint}
+                                                </Badge>
+                                              )}
+                                            </div>
+                                            {item.url && (
+                                              <a
+                                                href={item.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title={item.url}
+                                                aria-label={t.participant.openStoreLink}
+                                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-[#faf6ee] text-[#1b4332] hover:bg-[#f4ede1] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b4332]"
+                                              >
+                                                <ExternalLink
+                                                  className="h-4 w-4"
+                                                  aria-hidden="true"
+                                                />
+                                              </a>
+                                            )}
+                                          </div>
+                                          {item.notes && (
+                                            <p className="w-full text-stone-600 leading-relaxed">
+                                              {item.notes}
+                                            </p>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </div>
                               </div>
                             )}
                           </li>
@@ -848,7 +1220,7 @@ export function ManagePage() {
                             <span className="font-semibold text-stone-900">
                               {m.giverName}
                             </span>
-                            <span className="text-xs font-medium text-[#d94832]">
+                            <span className="text-xs font-medium text-[#b93824]">
                               {t.manage.buysFor}
                             </span>
                             <span className="font-bold text-[#1b4332]">
@@ -864,19 +1236,20 @@ export function ManagePage() {
                 <Card>
                   <button
                     type="button"
+                    aria-expanded={dangerOpen}
                     onClick={() => setDangerOpen((v) => !v)}
-                    className="flex w-full items-center justify-between px-5 py-4 text-left cursor-pointer hover:bg-[#faf6ee]/60 rounded-2xl transition-colors"
+                    className="flex w-full items-center justify-between px-5 py-4 text-left cursor-pointer hover:bg-[#faf6ee]/60 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1b4332]"
                   >
                     <div className="flex items-center gap-2 text-stone-700">
-                      <AlertTriangle className="h-4 w-4 text-[#d94832]" />
+                      <AlertTriangle className="h-4 w-4 text-[#b93824]" aria-hidden="true" />
                       <span className="text-sm font-semibold">
                         {t.manage.dangerToggle}
                       </span>
                     </div>
                     {dangerOpen ? (
-                      <ChevronUp className="h-4 w-4 text-stone-400" />
+                      <ChevronUp className="h-4 w-4 text-stone-600" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-stone-400" />
+                      <ChevronDown className="h-4 w-4 text-stone-600" aria-hidden="true" />
                     )}
                   </button>
 
@@ -1043,7 +1416,7 @@ export function ManagePage() {
             {/* Group Note & Expiration */}
             {draw.notes && (
               <Card className="p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-stone-600">
                   {t.home.notesLabel}
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-stone-700">
@@ -1052,7 +1425,7 @@ export function ManagePage() {
               </Card>
             )}
 
-            <p className="px-1 text-xs text-stone-400">
+            <p className="px-1 text-xs text-stone-600">
               {t.manage.expiresPrefix} {formatTimestamp(draw.expiresAt, locale)}
             </p>
           </aside>

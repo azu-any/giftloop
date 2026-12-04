@@ -1,7 +1,7 @@
 import { EMERGENCY_REVEAL_PHRASE, RESET_DRAW_PHRASE } from '@onlinedraw/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
-import { pushSubscriptions } from './db/schema.js';
+import { pushSubscriptions, qaMessages } from './db/schema.js';
 import { ensureRuntimeSecrets } from './db/settings.js';
 import {
   createSqliteDb,
@@ -279,6 +279,24 @@ describe('OnlineDraw API integration', () => {
     expect(harness.sentEmails).toHaveLength(1);
     expect(harness.sentEmails[0]!.to).toBe('alice@example.com');
 
+    // Organizer can inspect participant wish lists without seeing matches
+    const manageAfterWishlist = await harness.app.fetch(
+      new Request(`https://draw.example/api/manage/${created.adminToken}`),
+    );
+    const manageAfterBody = (await manageAfterWishlist.json()) as {
+      locked: false;
+      participants: Array<{
+        id: string;
+        wishlistItems: Array<{ title: string }>;
+      }>;
+    };
+    const updatedRecipient = manageAfterBody.participants.find(
+      (p) => p.id === alicesRecipient.id,
+    )!;
+    expect(updatedRecipient.wishlistItems).toHaveLength(1);
+    expect(updatedRecipient.wishlistItems[0]!.title).toBe('Pour-over Coffee Kettle');
+    expect('assignedToId' in updatedRecipient).toBe(false);
+
     // Second save within 5-minute cooldown should not spam Alice
     const quickSaveRes = await harness.app.fetch(
       jsonReq(`/api/p/${alicesRecipient.inviteToken}/wishlist`, 'PUT', {
@@ -303,6 +321,23 @@ describe('OnlineDraw API integration', () => {
     );
     const remainingSubs = await harness.conn.db.select().from(pushSubscriptions);
     expect(remainingSubs).toHaveLength(0);
+
+    // Clearing all wish list items resets wishlistUpdatedAt to null and does not notify
+    const clearRes = await harness.app.fetch(
+      jsonReq(`/api/p/${alicesRecipient.inviteToken}/wishlist`, 'PUT', {
+        items: [],
+        notifySanta: true,
+      }),
+    );
+    expect(clearRes.status).toBe(200);
+    const clearedBody = (await clearRes.json()) as {
+      wishlistUpdatedAt: number | null;
+      wishlistItems: unknown[];
+      notification: { notified: boolean };
+    };
+    expect(clearedBody.wishlistUpdatedAt).toBeNull();
+    expect(clearedBody.wishlistItems).toHaveLength(0);
+    expect(clearedBody.notification.notified).toBe(false);
   });
 
   it('enforces optional per-draw organizer passcode via signed HttpOnly cookie', async () => {
@@ -452,5 +487,254 @@ describe('OnlineDraw API integration', () => {
     expect(first.sessionSecret).toBe(second.sessionSecret);
     expect(first.vapid.publicKey).toBe(second.vapid.publicKey);
     expect(first.vapid.privateKey).toBe(second.vapid.privateKey);
+  });
+
+  it('enforces mutual and one-way exclusion rules and rejects impossible draws', async () => {
+    const createRes = await harness.app.fetch(
+      jsonReq('/api/draws', 'POST', { name: 'Couples Exchange' }),
+    );
+    const { adminToken } = (await createRes.json()) as { adminToken: string };
+
+    const added: Record<string, { id: string; inviteToken: string }> = {};
+    for (const name of ['Alice', 'Bob', 'Carol', 'Dave']) {
+      const r = await harness.app.fetch(
+        jsonReq(`/api/manage/${adminToken}/participants`, 'POST', { name }),
+      );
+      const { participant } = (await r.json()) as {
+        participant: { id: string; inviteToken: string };
+      };
+      added[name] = participant;
+    }
+
+    // Add two mutual couple exclusions: Alice <-> Bob, Carol <-> Dave
+    const excl1Res = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/exclusions`, 'POST', {
+        participantId: added.Alice!.id,
+        excludedParticipantId: added.Bob!.id,
+        mutual: true,
+      }),
+    );
+    expect(excl1Res.status).toBe(201);
+    const excl1Body = (await excl1Res.json()) as {
+      exclusions: Array<{ id: string; participantId: string; excludedParticipantId: string }>;
+    };
+    expect(excl1Body.exclusions).toHaveLength(2);
+
+    const excl2Res = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/exclusions`, 'POST', {
+        participantId: added.Carol!.id,
+        excludedParticipantId: added.Dave!.id,
+        mutual: true,
+      }),
+    );
+    expect(excl2Res.status).toBe(201);
+
+    // Block Alice from Carol & Dave too -> impossible draw
+    const blockCarolRes = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/exclusions`, 'POST', {
+        participantId: added.Alice!.id,
+        excludedParticipantId: added.Carol!.id,
+        mutual: false,
+      }),
+    );
+    const blockCarolBody = (await blockCarolRes.json()) as {
+      exclusions: Array<{ id: string; participantId: string; excludedParticipantId: string }>;
+    };
+    const aliceCarolRule = blockCarolBody.exclusions.find(
+      (e) => e.participantId === added.Alice!.id && e.excludedParticipantId === added.Carol!.id,
+    )!;
+
+    const blockDaveRes = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/exclusions`, 'POST', {
+        participantId: added.Alice!.id,
+        excludedParticipantId: added.Dave!.id,
+        mutual: false,
+      }),
+    );
+    const blockDaveBody = (await blockDaveRes.json()) as {
+      exclusions: Array<{ id: string; participantId: string; excludedParticipantId: string }>;
+    };
+    const aliceDaveRule = blockDaveBody.exclusions.find(
+      (e) => e.participantId === added.Alice!.id && e.excludedParticipantId === added.Dave!.id,
+    )!;
+
+    const impossibleRes = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/draw`, 'POST'),
+    );
+    expect(impossibleRes.status).toBe(400);
+    expect(await impossibleRes.json()).toMatchObject({ code: 'IMPOSSIBLE_DRAW' });
+
+    // Remove the two one-way rules blocking Alice from Carol & Dave
+    expect(
+      (
+        await harness.app.fetch(
+          jsonReq(`/api/manage/${adminToken}/exclusions/${aliceCarolRule.id}`, 'DELETE'),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await harness.app.fetch(
+          jsonReq(`/api/manage/${adminToken}/exclusions/${aliceDaveRule.id}`, 'DELETE'),
+        )
+      ).status,
+    ).toBe(200);
+
+    // Draw now succeeds and respects both couple exclusions
+    const drawRes = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/draw`, 'POST'),
+    );
+    expect(drawRes.status).toBe(200);
+
+    const assignments = new Map<string, string>();
+    for (const [name, p] of Object.entries(added)) {
+      const revealRes = await harness.app.fetch(
+        jsonReq(`/api/p/${p.inviteToken}/reveal`, 'POST'),
+      );
+      const { match } = (await revealRes.json()) as { match: { name: string } };
+      assignments.set(name, match.name);
+    }
+
+    expect(assignments.get('Alice')).not.toBe('Bob');
+    expect(assignments.get('Bob')).not.toBe('Alice');
+    expect(assignments.get('Carol')).not.toBe('Dave');
+    expect(assignments.get('Dave')).not.toBe('Carol');
+
+    // Exclusions are locked after draw
+    const lockedExcl = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/exclusions`, 'POST', {
+        participantId: added.Alice!.id,
+        excludedParticipantId: added.Carol!.id,
+        mutual: false,
+      }),
+    );
+    expect(lockedExcl.status).toBe(409);
+  });
+
+  it('supports anonymous Q&A between Secret Santa and recipient, sends anonymous alerts, and clears on reset', async () => {
+    const createRes = await harness.app.fetch(
+      jsonReq('/api/draws', 'POST', { name: 'Anonymous Q&A Exchange' }),
+    );
+    const { adminToken } = (await createRes.json()) as { adminToken: string };
+
+    const roster: Array<{ id: string; name: string; email: string; inviteToken: string }> = [];
+    for (const p of [
+      { name: 'Alice', email: 'alice@example.com' },
+      { name: 'Bob', email: 'bob@example.com' },
+      { name: 'Carol', email: 'carol@example.com' },
+    ]) {
+      const r = await harness.app.fetch(
+        jsonReq(`/api/manage/${adminToken}/participants`, 'POST', p),
+      );
+      const { participant } = (await r.json()) as {
+        participant: { id: string; name: string; email: string; inviteToken: string };
+      };
+      roster.push(participant);
+    }
+
+    await harness.app.fetch(jsonReq(`/api/manage/${adminToken}/draw`, 'POST'));
+
+    const alice = roster[0]!;
+
+    // Cannot ask before revealing match
+    const preRevealQa = await harness.app.fetch(
+      jsonReq(`/api/p/${alice.inviteToken}/qa/match`, 'POST', {
+        body: 'What is your favorite tea?',
+      }),
+    );
+    expect(preRevealQa.status).toBe(409);
+
+    // Reveal Alice's match
+    const revealRes = await harness.app.fetch(
+      jsonReq(`/api/p/${alice.inviteToken}/reveal`, 'POST'),
+    );
+    const { match } = (await revealRes.json()) as { match: { name: string } };
+    const recipient = roster.find((p) => p.name === match.name)!;
+
+    // Subscribe both Alice and recipient to push
+    await harness.app.fetch(
+      jsonReq(`/api/p/${alice.inviteToken}/push-subscribe`, 'POST', {
+        endpoint: 'https://push.example/alice',
+        keys: { p256dh: 'mock-p256dh', auth: 'mock-auth' },
+      }),
+    );
+    await harness.app.fetch(
+      jsonReq(`/api/p/${recipient.inviteToken}/push-subscribe`, 'POST', {
+        endpoint: `https://push.example/${recipient.name.toLowerCase()}`,
+        keys: { p256dh: 'mock-p256dh', auth: 'mock-auth' },
+      }),
+    );
+
+    // Alice asks her match an anonymous question
+    const askRes = await harness.app.fetch(
+      jsonReq(`/api/p/${alice.inviteToken}/qa/match`, 'POST', {
+        body: 'Do you prefer dark or milk chocolate?',
+        locale: 'en',
+      }),
+    );
+    expect(askRes.status).toBe(201);
+    const askBody = (await askRes.json()) as {
+      message: { senderRole: string; body: string };
+      notification: { notified: boolean; pushSent: number; emailSent: boolean };
+    };
+    expect(askBody.message.senderRole).toBe('santa');
+    expect(askBody.notification).toEqual({
+      notified: true,
+      pushSent: 1,
+      emailSent: true,
+    });
+
+    // Ensure anonymity: neither the email nor push to recipient reveals Alice's name
+    expect(harness.sentEmails).toHaveLength(1);
+    expect(harness.sentEmails[0]!.to).toBe(recipient.email);
+    expect(harness.sentEmails[0]!.html).not.toContain('Alice');
+    expect(harness.sentEmails[0]!.text).not.toContain('Alice');
+    expect(harness.sentPushes).toHaveLength(1);
+    expect(JSON.stringify(harness.sentPushes[0]!.payload)).not.toContain('Alice');
+
+    // Recipient sees the question on their page and replies
+    const recipientViewRes = await harness.app.fetch(
+      new Request(`https://draw.example/api/p/${recipient.inviteToken}`),
+    );
+    const recipientView = (await recipientViewRes.json()) as {
+      self: { qaMessages: Array<{ senderRole: string; body: string }> };
+    };
+    expect(recipientView.self.qaMessages).toHaveLength(1);
+    expect(recipientView.self.qaMessages[0]!.body).toBe(
+      'Do you prefer dark or milk chocolate?',
+    );
+
+    const replyRes = await harness.app.fetch(
+      jsonReq(`/api/p/${recipient.inviteToken}/qa/self`, 'POST', {
+        body: 'Dark chocolate with sea salt!',
+        locale: 'en',
+      }),
+    );
+    expect(replyRes.status).toBe(201);
+    expect(harness.sentEmails).toHaveLength(2);
+    expect(harness.sentEmails[1]!.to).toBe('alice@example.com');
+    expect(harness.sentPushes).toHaveLength(2);
+    expect(harness.sentPushes[1]!.endpoint).toBe('https://push.example/alice');
+
+    // Alice sees the full thread in match.qaMessages
+    const aliceViewRes = await harness.app.fetch(
+      new Request(`https://draw.example/api/p/${alice.inviteToken}`),
+    );
+    const aliceView = (await aliceViewRes.json()) as {
+      match: { qaMessages: Array<{ senderRole: string; body: string }> };
+    };
+    expect(aliceView.match.qaMessages).toHaveLength(2);
+    expect(aliceView.match.qaMessages[1]!.senderRole).toBe('recipient');
+    expect(aliceView.match.qaMessages[1]!.body).toBe('Dark chocolate with sea salt!');
+
+    // Resetting the draw clears all Q&A threads
+    const resetRes = await harness.app.fetch(
+      jsonReq(`/api/manage/${adminToken}/reset`, 'POST', {
+        confirmationPhrase: RESET_DRAW_PHRASE,
+      }),
+    );
+    expect(resetRes.status).toBe(200);
+    const remainingQa = await harness.conn.db.select().from(qaMessages);
+    expect(remainingQa).toHaveLength(0);
   });
 });

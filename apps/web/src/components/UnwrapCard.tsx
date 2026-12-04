@@ -13,6 +13,8 @@ interface UnwrapCardProps {
   participantName: string;
   matchName: string | null;
   revealing: boolean;
+  hidden: boolean;
+  onToggleHidden: () => void;
   onReveal: () => Promise<void> | void;
 }
 
@@ -44,6 +46,8 @@ export function UnwrapCard({
   participantName,
   matchName,
   revealing,
+  hidden,
+  onToggleHidden,
   onReveal,
 }: UnwrapCardProps) {
   const { t } = useI18n();
@@ -58,7 +62,6 @@ export function UnwrapCard({
   const [foilDissolving, setFoilDissolving] = useState(false);
   const [scratchProgress, setScratchProgress] = useState(0);
   const [justRevealed, setJustRevealed] = useState(false);
-  const [hidden, setHidden] = useState(false);
 
   // Sync if participant resets or loads an already-revealed match
   useEffect(() => {
@@ -274,7 +277,7 @@ export function UnwrapCard({
                       : 'opacity-0 scale-95 blur-xs'
                   }`}
                 >
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#d94832]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#b93824]">
                     {t.unwrap.buyingFor}
                   </p>
                   <p className="font-display mt-1.5 text-3xl sm:text-4xl font-extrabold text-[#1b4332]">
@@ -295,6 +298,7 @@ export function UnwrapCard({
             {/* Smoothly interpolated scratch foil canvas with dissolve transition */}
             <canvas
               ref={canvasRef}
+              aria-hidden="true"
               onPointerDown={(e) => {
                 if (foilDissolving) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -369,8 +373,8 @@ export function UnwrapCard({
           <div className="mt-5 flex justify-center">
             <button
               type="button"
-              onClick={() => setHidden((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-white/20 transition-colors cursor-pointer"
+              onClick={onToggleHidden}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-white/20 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4c430] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1b4332]"
             >
               {hidden ? (
                 <>

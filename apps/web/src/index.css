@@ -84,3 +84,14 @@
 .animate-twinkle {
   animation: twinkle 2.8s ease-in-out infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-gift-pop,
+  .animate-confetti,
+  .animate-twinkle {
+    animation: none !important;
+  }
+}

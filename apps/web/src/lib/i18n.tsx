@@ -12,6 +12,13 @@ import {
 const STORAGE_KEY = 'giftloop_lang';
 
 const en = {
+  a11y: {
+    skipToContent: 'Skip to main content',
+    closeModal: 'Close dialog',
+    moveUp: 'Move item up',
+    moveDown: 'Move item down',
+    removeItem: 'Remove {name}',
+  },
   nav: {
     howItWorks: 'How it works',
     faq: 'FAQ',
@@ -163,6 +170,10 @@ const en = {
     noContactSaved: 'No phone or email saved for this participant.',
     phoneShort: 'Phone',
     emailShort: 'Email',
+    wishlistLabel: 'Wish List',
+    noWishlistItemsYet: 'No wish list items added yet.',
+    expandAllWishlists: 'Show All Wish Lists',
+    collapseAllWishlists: 'Collapse All',
     emergencyListTitle: 'Emergency Match List (Private!)',
     hideList: 'Hide List',
     buysFor: 'buys for →',
@@ -188,6 +199,24 @@ const en = {
     emailsFailed: ', failed: {failed}',
     copyPrivateLinkPrompt: 'Copy this private link:',
     copyValuePrompt: 'Copy value:',
+    exclusionsTitle: 'Exclusion Rules',
+    exclusionsHint:
+      'Keep couples, spouses, or siblings from drawing each other.',
+    exclusionsPersonALabel: 'Person',
+    exclusionsPersonBLabel: 'Cannot draw',
+    exclusionsSelectPlaceholder: 'Select participant...',
+    exclusionsMutualLabel: 'Both ways (neither can draw the other)',
+    exclusionsAddButton: 'Add Rule',
+    exclusionsAddingButton: 'Adding...',
+    exclusionsEmpty:
+      'No exclusion rules yet. Optional—add rules if certain people should not be paired.',
+    exclusionsMutualConnector: 'cannot draw each other',
+    exclusionsOneWayConnector: 'cannot draw',
+    exclusionsRemoveAria: 'Remove exclusion rule between {a} and {b}',
+    exclusionsImpossibleError:
+      'No valid draw is possible with these exclusion rules. Try removing one or adding more participants.',
+    exclusionsActiveSummary: '{count} exclusion rule active',
+    exclusionsActiveSummaryPlural: '{count} exclusion rules active',
   },
   share: {
     whatsapp: 'WhatsApp',
@@ -213,6 +242,9 @@ const en = {
     notDrawnYet:
       "The organizer hasn't drawn names yet. You can already add your wish list below so it's ready when the draw happens!",
     matchWishlistTitle: "{name}'s Wish List",
+    hiddenWishlistTitle: 'Secret Match Wish List',
+    hiddenWishlistBody:
+      'Hidden while privacy mode is on. Tap “Show Name” above to view their wish list.',
     updatedPrefix: 'Updated',
     emptyMatchWishlistBefore: "{name} hasn't added any wish list items yet. Tap",
     emptyMatchWishlistBold: 'Notify Me',
@@ -220,6 +252,8 @@ const en = {
     openStoreLink: 'Open store link',
     alertsActive: "Alerts active for {name}'s wish list",
     alertsPrompt: 'Get notified when {name} updates their wish list',
+    hiddenAlertsActive: 'Alerts active for your secret match',
+    hiddenAlertsPrompt: 'Get notified when your match updates their wish list',
     alertsHint: 'Free browser push alert—no account or email needed.',
     turnOffAlerts: 'Turn Off Alerts',
     notifyMe: 'Notify Me',
@@ -235,6 +269,7 @@ const en = {
       "Add gift ideas, sizes, or store links—we'll anonymously alert your Secret Santa when you save.",
     savedBeforeDraw:
       'Wish list saved! Your Secret Santa will see it once names are drawn.',
+    savedCleared: 'Wish list cleared.',
     savedNotified: 'Wish list saved! Your Secret Santa was notified via {channels}.',
     channelPush: 'push notification',
     channelEmail: 'email',
@@ -269,6 +304,7 @@ const en = {
     notesPlaceholder: 'e.g., Size M, forest green or navy blue',
     addToList: 'Add to List',
     errNoTitle: 'Please enter an item name.',
+    errEmptySave: 'Add at least one gift idea before saving your wish list.',
     errBadProto: 'Store link must start with http:// or https://',
     errBadUrl: 'Please enter a valid URL starting with https://',
     errMaxItems: 'You can add up to {max} items.',
@@ -277,12 +313,54 @@ const en = {
     saveAndNotify: 'Save',
     saveOnly: 'Save',
     saving: 'Saving...',
+    editItem: 'Edit item',
+    doneEditing: 'Done',
+    cancelEdit: 'Cancel',
+  },
+  qa: {
+    askMatchTitle: 'Ask {name} Anonymously',
+    askMatchHiddenTitle: 'Anonymous Q&A',
+    askMatchSubtitle:
+      'Need a size, color, or clue? Your name stays completely hidden.',
+    askMatchHiddenBody:
+      'Hidden while privacy mode is on. Tap “Show Name” above to ask or read messages.',
+    askMatchEmpty:
+      'No questions yet. Ask {name} anything anonymously—like their favorite treat, shoe size, or allergies!',
+    askMatchInputLabel: 'Write an anonymous question',
+    askMatchPlaceholder: 'e.g., What is your shirt size or favorite snack?',
+    askMatchSend: 'Ask',
+    askMatchSending: 'Sending...',
+    santaSelfLabel: 'You (Anonymous)',
+    askSentNotified: 'Question sent anonymously! {name} was alerted via {channels}.',
+    askSentNoAlerts:
+      'Question sent anonymously! {name} will see it next time they open their private link.',
+    fromSantaTitle: 'Questions from My Secret Santa',
+    fromSantaSubtitle:
+      'Your Secret Santa can ask anonymous questions here—reply without knowing who they are.',
+    fromSantaEmpty:
+      'No questions from your Secret Santa yet. You can also drop a quick hint below anytime!',
+    fromSantaInputLabel: 'Reply to your Secret Santa',
+    fromSantaPlaceholder: 'Write a reply or helpful hint...',
+    fromSantaSend: 'Send',
+    fromSantaSending: 'Sending...',
+    santaOtherLabel: 'Secret Santa',
+    recipientSelfLabel: 'You',
+    replySentNotified: 'Reply sent! Your Secret Santa was alerted via {channels}.',
+    replySentNoAlerts:
+      'Reply sent! Your Secret Santa will see it next time they check their private link.',
   },
 };
 
 export type Translations = typeof en;
 
 const es: Translations = {
+  a11y: {
+    skipToContent: 'Ir al contenido principal',
+    closeModal: 'Cerrar diálogo',
+    moveUp: 'Subir artículo',
+    moveDown: 'Bajar artículo',
+    removeItem: 'Eliminar {name}',
+  },
   nav: {
     howItWorks: 'Cómo funciona',
     faq: 'Preguntas',
@@ -434,6 +512,10 @@ const es: Translations = {
     noContactSaved: 'No hay teléfono ni correo guardado para este participante.',
     phoneShort: 'Teléfono',
     emailShort: 'Correo',
+    wishlistLabel: 'Lista de deseos',
+    noWishlistItemsYet: 'Aún no ha agregado artículos a su lista.',
+    expandAllWishlists: 'Ver Todas las Listas',
+    collapseAllWishlists: 'Contraer Todo',
     emergencyListTitle: 'Lista de Emergencia (¡Privada!)',
     hideList: 'Ocultar Lista',
     buysFor: 'le regala a →',
@@ -459,6 +541,24 @@ const es: Translations = {
     emailsFailed: ', fallidos: {failed}',
     copyPrivateLinkPrompt: 'Copia este enlace privado:',
     copyValuePrompt: 'Copia este valor:',
+    exclusionsTitle: 'Reglas de Exclusión',
+    exclusionsHint:
+      'Evita que parejas, esposos o hermanos se saquen entre sí.',
+    exclusionsPersonALabel: 'Persona',
+    exclusionsPersonBLabel: 'No puede sacar a',
+    exclusionsSelectPlaceholder: 'Selecciona participante...',
+    exclusionsMutualLabel: 'En ambos sentidos (ninguno puede sacar al otro)',
+    exclusionsAddButton: 'Agregar Regla',
+    exclusionsAddingButton: 'Agregando...',
+    exclusionsEmpty:
+      'Sin reglas de exclusión todavía. Es opcional—agrega reglas si ciertas personas no deben emparejarse.',
+    exclusionsMutualConnector: 'no pueden sacarse entre sí',
+    exclusionsOneWayConnector: 'no puede sacar a',
+    exclusionsRemoveAria: 'Eliminar regla de exclusión entre {a} y {b}',
+    exclusionsImpossibleError:
+      'No existe un sorteo válido con estas reglas de exclusión. Quita alguna regla o agrega más participantes.',
+    exclusionsActiveSummary: '{count} regla de exclusión aplicada',
+    exclusionsActiveSummaryPlural: '{count} reglas de exclusión aplicadas',
   },
   share: {
     whatsapp: 'WhatsApp',
@@ -484,6 +584,9 @@ const es: Translations = {
     notDrawnYet:
       'El organizador todavía no realiza el sorteo. ¡Ya puedes agregar tu lista de deseos abajo para que esté lista!',
     matchWishlistTitle: 'Lista de deseos de {name}',
+    hiddenWishlistTitle: 'Lista de deseos secreta',
+    hiddenWishlistBody:
+      'Oculta mientras el modo privacidad está activo. Toca “Mostrar Nombre” arriba para ver su lista.',
     updatedPrefix: 'Actualizada',
     emptyMatchWishlistBefore: '{name} aún no ha agregado deseos. Toca',
     emptyMatchWishlistBold: 'Avisarme',
@@ -491,6 +594,9 @@ const es: Translations = {
     openStoreLink: 'Ver enlace de tienda',
     alertsActive: 'Alertas activas para la lista de {name}',
     alertsPrompt: 'Recibe un aviso cuando {name} actualice su lista de deseos',
+    hiddenAlertsActive: 'Alertas activas para tu persona secreta',
+    hiddenAlertsPrompt:
+      'Recibe un aviso cuando tu persona secreta actualice su lista',
     alertsHint: 'Notificación gratuita del navegador—sin cuentas ni correo.',
     turnOffAlerts: 'Desactivar Alertas',
     notifyMe: 'Avisarme',
@@ -506,6 +612,7 @@ const es: Translations = {
       'Agrega ideas de regalo, tallas o enlaces de tienda—avisaremos de forma anónima a tu Amigo Secreto al guardar.',
     savedBeforeDraw:
       '¡Lista guardada! Tu Amigo Secreto la verá en cuanto se realice el sorteo.',
+    savedCleared: 'Lista de deseos vaciada.',
     savedNotified: '¡Lista guardada! Avisamos a tu Amigo Secreto por {channels}.',
     channelPush: 'notificación push',
     channelEmail: 'correo',
@@ -540,6 +647,7 @@ const es: Translations = {
     notesPlaceholder: 'ej., Talla M, color verde bosque o azul marino',
     addToList: 'Agregar a la Lista',
     errNoTitle: 'Escribe el nombre del regalo.',
+    errEmptySave: 'Agrega al menos una idea de regalo antes de guardar tu lista.',
     errBadProto: 'El enlace debe empezar con http:// o https://',
     errBadUrl: 'Escribe una URL válida que empiece con https://',
     errMaxItems: 'Puedes agregar hasta {max} artículos.',
@@ -548,6 +656,41 @@ const es: Translations = {
     saveAndNotify: 'Guardar',
     saveOnly: 'Guardar',
     saving: 'Guardando...',
+    editItem: 'Editar artículo',
+    doneEditing: 'Listo',
+    cancelEdit: 'Cancelar',
+  },
+  qa: {
+    askMatchTitle: 'Pregúntale a {name} de forma anónima',
+    askMatchHiddenTitle: 'Preguntas Anónimas',
+    askMatchSubtitle:
+      '¿Necesitas una talla, color o pista? Tu identidad siempre permanece oculta.',
+    askMatchHiddenBody:
+      'Oculto mientras el modo privacidad está activo. Toca “Mostrar Nombre” arriba para leer o preguntar.',
+    askMatchEmpty:
+      'Aún no hay preguntas. Pregúntale a {name} lo que necesites sin revelar quién eres—como su talla, color favorito o alergias.',
+    askMatchInputLabel: 'Escribe una pregunta anónima',
+    askMatchPlaceholder: 'ej., ¿Cuál es tu talla o dulce favorito?',
+    askMatchSend: 'Preguntar',
+    askMatchSending: 'Enviando...',
+    santaSelfLabel: 'Tú (Anónimo)',
+    askSentNotified: '¡Pregunta enviada en secreto! Avisamos a {name} por {channels}.',
+    askSentNoAlerts:
+      '¡Pregunta enviada en secreto! {name} la verá cuando abra su enlace privado.',
+    fromSantaTitle: 'Preguntas de mi Amigo Secreto',
+    fromSantaSubtitle:
+      'Tu Amigo Secreto puede hacerte preguntas anónimas aquí—responde sin saber quién es.',
+    fromSantaEmpty:
+      'Aún no tienes preguntas de tu Amigo Secreto. ¡También puedes dejarle una pista rápida abajo!',
+    fromSantaInputLabel: 'Responde a tu Amigo Secreto',
+    fromSantaPlaceholder: 'Escribe una respuesta o pista útil...',
+    fromSantaSend: 'Enviar',
+    fromSantaSending: 'Enviando...',
+    santaOtherLabel: 'Amigo Secreto',
+    recipientSelfLabel: 'Tú',
+    replySentNotified: '¡Respuesta enviada! Avisamos a tu Amigo Secreto por {channels}.',
+    replySentNoAlerts:
+      '¡Respuesta enviada! Tu Amigo Secreto la verá cuando abra su enlace privado.',
   },
 };
 

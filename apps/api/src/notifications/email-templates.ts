@@ -228,3 +228,75 @@ export function renderWishlistUpdateEmail(params: {
 
   return { subject, text, html };
 }
+
+export function renderQaNotificationEmail(params: {
+  targetName: string;
+  drawName: string;
+  targetUrl: string;
+  senderRole: 'santa' | 'recipient';
+  recipientName: string;
+  messageBody: string;
+  locale?: SupportedLocale;
+}): { subject: string; text: string; html: string } {
+  const isEs = params.locale === 'es';
+  const fromSanta = params.senderRole === 'santa';
+  const safeBody = escapeHtml(params.messageBody);
+  const safeRecipient = escapeHtml(params.recipientName);
+
+  const subject = fromSanta
+    ? isEs
+      ? `Tu Amigo Secreto te hizo una pregunta en "${params.drawName}"`
+      : `Your Secret Santa asked you a question for "${params.drawName}"`
+    : isEs
+      ? `${params.recipientName} respondió a tu pregunta en "${params.drawName}"`
+      : `${params.recipientName} replied to your question for "${params.drawName}"`;
+
+  const text = fromSanta
+    ? isEs
+      ? `¡Hola ${params.targetName}! Tu Amigo Secreto te envió una pregunta anónima en "${params.drawName}": "${params.messageBody}" — Responde aquí: ${params.targetUrl}`
+      : `Hi ${params.targetName}, your Secret Santa asked you an anonymous question for "${params.drawName}": "${params.messageBody}" — Reply here: ${params.targetUrl}`
+    : isEs
+      ? `¡Hola ${params.targetName}! ${params.recipientName} respondió a tu pregunta anónima en "${params.drawName}": "${params.messageBody}" — Ver conversación: ${params.targetUrl}`
+      : `Hi ${params.targetName}, ${params.recipientName} replied to your anonymous question for "${params.drawName}": "${params.messageBody}" — View thread: ${params.targetUrl}`;
+
+  const html = renderStationeryEmail({
+    eyebrow: isEs ? 'Pregunta anónima' : 'Anonymous Q&A',
+    headline: params.drawName,
+    greeting: isEs ? `¡Hola ${params.targetName}!` : `Hi ${params.targetName},`,
+    bodyLines: fromSanta
+      ? isEs
+        ? [
+            'Tu <strong>Amigo Secreto</strong> te envió una pregunta anónima:',
+            `<span style="display:block; padding: 12px 16px; background: #f4ede1; border-radius: 10px; color: #1c1917; font-style: italic;">“${safeBody}”</span>`,
+          ]
+        : [
+            'Your <strong>Secret Santa</strong> sent you an anonymous question:',
+            `<span style="display:block; padding: 12px 16px; background: #f4ede1; border-radius: 10px; color: #1c1917; font-style: italic;">“${safeBody}”</span>`,
+          ]
+      : isEs
+        ? [
+            `<strong>${safeRecipient}</strong> respondió a tu pregunta anónima:`,
+            `<span style="display:block; padding: 12px 16px; background: #f4ede1; border-radius: 10px; color: #1c1917; font-style: italic;">“${safeBody}”</span>`,
+          ]
+        : [
+            `<strong>${safeRecipient}</strong> replied to your anonymous question:`,
+            `<span style="display:block; padding: 12px 16px; background: #f4ede1; border-radius: 10px; color: #1c1917; font-style: italic;">“${safeBody}”</span>`,
+          ],
+    ctaLabel: fromSanta
+      ? isEs
+        ? 'Responder de forma anónima'
+        : 'Reply Anonymously'
+      : isEs
+        ? 'Ver respuesta'
+        : 'View Reply',
+    ctaUrl: params.targetUrl,
+    fallbackLabel: isEs
+      ? 'Si el botón no funciona, copia y pega este enlace en tu navegador:'
+      : 'If the button does not work, copy and paste this link into your browser:',
+    footerNote: isEs
+      ? 'Este mensaje se envió de forma anónima a través de GiftLoop.'
+      : 'This message was sent anonymously via GiftLoop.',
+  });
+
+  return { subject, text, html };
+}

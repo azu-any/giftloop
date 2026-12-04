@@ -8,6 +8,13 @@
       "when": 1796181787928,
       "tag": "0000_eager_blindfold",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796361472298,
+      "tag": "0001_public_hedge_knight",
+      "breakpoints": true
     }
   ]
 }

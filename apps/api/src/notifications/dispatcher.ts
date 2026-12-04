@@ -7,6 +7,7 @@ import type { AppDatabase } from '../db/client.js';
 import { participants, pushSubscriptions } from '../db/schema.js';
 import {
   renderInviteEmail,
+  renderQaNotificationEmail,
   renderWishlistUpdateEmail,
 } from './email-templates.js';
 import type {
@@ -168,5 +169,99 @@ export async function notifyGiverOfWishlistUpdate(
     pushSent,
     emailSent,
     skippedCooldown: false,
+  };
+}
+
+/**
+ * Sends an anonymous Web Push and/or Email alert for a new Q&A message.
+ */
+export async function notifyParticipantOfQaMessage(
+  db: AppDatabase,
+  services: NotificationServices,
+  params: {
+    targetParticipant: {
+      id: string;
+      name: string;
+      email: string | null;
+      inviteToken: string;
+    };
+    drawName: string;
+    senderRole: 'santa' | 'recipient';
+    recipientName: string;
+    messageBody: string;
+    appUrl: string;
+    locale?: SupportedLocale;
+  },
+): Promise<{ notified: boolean; pushSent: number; emailSent: boolean }> {
+  const baseUrl = params.appUrl.replace(/\/+$/, '');
+  const targetUrl = `${baseUrl}/p/${params.targetParticipant.inviteToken}`;
+  const isEs = params.locale === 'es';
+  const fromSanta = params.senderRole === 'santa';
+  let pushSent = 0;
+  let emailSent = false;
+
+  if (services.webPushSender) {
+    const subs = await db
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.participantId, params.targetParticipant.id));
+
+    const pushTitle = fromSanta
+      ? isEs
+        ? `${params.drawName}: Pregunta de tu Amigo Secreto`
+        : `${params.drawName}: Question from your Secret Santa`
+      : isEs
+        ? `${params.drawName}: ${params.recipientName} respondió`
+        : `${params.drawName}: ${params.recipientName} replied`;
+
+    for (const sub of subs) {
+      try {
+        const res = await services.webPushSender.send(sub, {
+          title: pushTitle,
+          body: params.messageBody.slice(0, 140),
+          url: `/p/${params.targetParticipant.inviteToken}`,
+        });
+
+        if (res.ok) {
+          pushSent += 1;
+        } else if (res.expired) {
+          await db
+            .delete(pushSubscriptions)
+            .where(eq(pushSubscriptions.id, sub.id));
+        }
+      } catch {
+        // Ignore transient push errors
+      }
+    }
+  }
+
+  if (services.emailProvider && params.targetParticipant.email) {
+    try {
+      const rendered = renderQaNotificationEmail({
+        targetName: params.targetParticipant.name,
+        drawName: params.drawName,
+        targetUrl,
+        senderRole: params.senderRole,
+        recipientName: params.recipientName,
+        messageBody: params.messageBody,
+        locale: params.locale,
+      });
+
+      await services.emailProvider.send({
+        to: params.targetParticipant.email,
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+      });
+      emailSent = true;
+    } catch {
+      // Ignore email errors so message creation still succeeds
+    }
+  }
+
+  return {
+    notified: pushSent > 0 || emailSent,
+    pushSent,
+    emailSent,
   };
 }

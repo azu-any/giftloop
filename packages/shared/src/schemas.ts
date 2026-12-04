@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const MIN_PARTICIPANTS = 3;
 export const MAX_PARTICIPANTS = 100;
 export const MAX_WISHLIST_ITEMS = 30;
+export const MAX_QA_MESSAGES_PER_THREAD = 50;
 export const DRAW_EXPIRY_DAYS = 90;
 export const NOTIFICATION_COOLDOWN_MS = 5 * 60 * 1000;
 export const EMERGENCY_REVEAL_PHRASE = 'REVEAL ALL MATCHES' as const;
@@ -158,3 +159,23 @@ export const pushSubscriptionSchema = z.object({
   }),
 });
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export const createExclusionSchema = z
+  .object({
+    participantId: z.string().min(1, 'Select a participant'),
+    excludedParticipantId: z.string().min(1, 'Select who they cannot draw'),
+    mutual: z.boolean().default(true),
+  })
+  .refine((data) => data.participantId !== data.excludedParticipantId, {
+    message: 'A participant is already excluded from drawing themselves',
+  });
+export type CreateExclusionInput = z.infer<typeof createExclusionSchema>;
+
+export const QA_SENDER_ROLES = ['santa', 'recipient'] as const;
+export type QaSenderRole = (typeof QA_SENDER_ROLES)[number];
+
+export const createQaMessageSchema = z.object({
+  body: z.string().trim().min(1, 'Message cannot be empty').max(500),
+  locale: z.enum(['en', 'es']).optional(),
+});
+export type CreateQaMessageInput = z.infer<typeof createQaMessageSchema>;

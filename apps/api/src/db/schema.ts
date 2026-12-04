@@ -98,6 +98,54 @@ export const appSettings = sqliteTable('app_settings', {
   value: text('value').notNull(),
 });
 
+export const exclusions = sqliteTable(
+  'exclusions',
+  {
+    id: text('id').primaryKey(),
+    drawId: text('draw_id')
+      .notNull()
+      .references(() => draws.id, { onDelete: 'cascade' }),
+    participantId: text('participant_id')
+      .notNull()
+      .references(() => participants.id, { onDelete: 'cascade' }),
+    excludedParticipantId: text('excluded_participant_id')
+      .notNull()
+      .references(() => participants.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_exclusions_draw_id').on(table.drawId),
+    uniqueIndex('uq_exclusions_draw_pair').on(
+      table.drawId,
+      table.participantId,
+      table.excludedParticipantId,
+    ),
+  ],
+);
+
+export const qaMessages = sqliteTable(
+  'qa_messages',
+  {
+    id: text('id').primaryKey(),
+    drawId: text('draw_id')
+      .notNull()
+      .references(() => draws.id, { onDelete: 'cascade' }),
+    recipientId: text('recipient_id')
+      .notNull()
+      .references(() => participants.id, { onDelete: 'cascade' }),
+    senderRole: text('sender_role', { enum: ['santa', 'recipient'] }).notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_qa_messages_draw_recipient').on(
+      table.drawId,
+      table.recipientId,
+      table.createdAt,
+    ),
+  ],
+);
+
 export const drawsRelations = relations(draws, ({ many }) => ({
   participants: many(participants),
 }));
@@ -142,3 +190,7 @@ export type NewWishlistItemRow = typeof wishlistItems.$inferInsert;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type NewPushSubscriptionRow = typeof pushSubscriptions.$inferInsert;
 export type AppSettingRow = typeof appSettings.$inferSelect;
+export type ExclusionRow = typeof exclusions.$inferSelect;
+export type NewExclusionRow = typeof exclusions.$inferInsert;
+export type QaMessageRow = typeof qaMessages.$inferSelect;
+export type NewQaMessageRow = typeof qaMessages.$inferInsert;
